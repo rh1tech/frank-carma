@@ -1,0 +1,3570 @@
+# Changes to dethrace 8ea5c0d4669d3a57b9599c2d7c8c5ae4893ade4f (BRender d874c6f7946ba7aaf492928b212e022c4cece1a4) for frank-carma: tools/engine.py
+= lib/BRender-v1.3.2/core/fw/scratch.c 7b4bdcb824781fd95edcf4bd78383321ed50bb9bd6f23b4bda7f5fc9f59ca592 ebda7fbd216581a2d5edca60a3794da8ef76a827782f263a64b1ccf1768b7a2c
+@ 15 0 17
+#ifdef FRANK_CARMA
+/*
+ * frank-carma: the scratchpad (softrend's per-model transformed
+ * vertices and face flags, written and read for every model of every frame)
+ * in SRAM, not in the PSRAM heap behind the 16 KB XIP cache; a bigger
+ * request still goes to the heap. (After frank-quake2's model vertices in
+ * SRAM: its triangle time 4.0 -> 2.5 ms.)
+ */
+#define FRANK_SCRATCH_SRAM (32 * 1024)
+static br_uint_32 frank_scratch[FRANK_SCRATCH_SRAM / 4];
+
+static int frank_scratch_is_sram(void *p)
+{
+	return p == (void *)frank_scratch;
+}
+#endif
+
+@ 27 0 8
+#ifdef FRANK_CARMA
+		if(fw.scratch_ptr && !frank_scratch_is_sram(fw.scratch_ptr))
+~ttt lib/BRender-v1.3.2/core/fw/scratch.c 29
+
+		if(size <= FRANK_SCRATCH_SRAM)
+			fw.scratch_ptr = frank_scratch;
+		else
+#else
+@ 30 0 1
+#endif
+@ 67 0 3
+#ifdef FRANK_CARMA
+	if(fw.scratch_ptr && !frank_scratch_is_sram(fw.scratch_ptr))
+#else
+@ 68 0 1
+#endif
+= lib/BRender-v1.3.2/core/fw/token.c c89d2dab087b6d5486599d3279871285a9d6605b953b81b5f90fed52f2138439 e3075e372d122233b7cefc12bb08c1192a50d1655c585a24773914856a9ec504
+@ 165 0 11
+#ifdef FRANK_CARMA
+/*
+ * frank-carma: a token's type never changes, and the renderer asks
+ * for it for each state it copies: a direct-mapped cache in front of the
+ * list walk (the list is in PSRAM)
+ */
+#define TOKEN_CACHE 512
+static br_token token_cache_key[TOKEN_CACHE];
+static br_token token_cache_type[TOKEN_CACHE];
+#endif
+
+@ 169 0 5
+#ifdef FRANK_CARMA
+	unsigned slot = (unsigned)t & (TOKEN_CACHE - 1);
+	if(t != BR_NULL_TOKEN && token_cache_key[slot] == t)
+		return token_cache_type[slot];
+#endif
+@ 170 1 5
+		if(t == te->token) {
+#ifdef FRANK_CARMA
+			token_cache_key[slot] = t;
+			token_cache_type[slot] = te->type;
+#endif
+@ 172 0 1
+		}
+= lib/BRender-v1.3.2/core/host/himage.c 9ffcfc5d9be981ed58769d4c912c589b4ccbbb10ffdbba70079307f514a66896 5ce53a98e70ca87792af3b0ca4d871017579bcfc43dd3acf51e30641e393b1e6
+@ 13 1 1
+#if defined(__DOS__) || defined(FRANK_CARMA) /* no dynamic images: the drivers are static */
+= lib/BRender-v1.3.2/core/pixelmap/cmemloops.c 60ea4f33fca25eb7fa44255a97fc72a31c9363f96744b3c44bee165ee7c1e172 8a4fd7f674e724206f92066e22d41aee60ffa70a2257f776526ac866daf9505f
+@ 252 0 15
+#ifdef FRANK_CARMA
+    /* frank-carma: a row at a time, not a pixel (the screen's and
+     * the z-buffer's fills) */
+    if (bpp == 1 || bpp == 2 || bpp == 4) {
+~ssssssss lib/BRender-v1.3.2/core/pixelmap/cmemloops.c 257
+            if (bpp == 1)
+                MemFill8((br_uint_8 *)dest, (br_uint_8)colour, pwidth);
+            else if (bpp == 2)
+                MemFill16((br_uint_16 *)dest, (br_uint_16)colour, pwidth);
+            else
+                MemFill32((br_uint_32 *)dest, colour, pwidth);
+        }
+        return;
+    }
+#endif
+= lib/BRender-v1.3.2/drivers/pentprim/fpsetup.c be6c5fc3c3e11d4adaa737b5769b610ff9c28ead4bfa9b3b54d53904f69f8c7f 029b935ad8785ba7d28bc69b00d05049c29d899e3700564515a823b32255b3d6
+@ 58 0 9
+#ifdef FRANK_CARMA
+/* frank-carma: in single precision (frank_setup_float.h) */
+#define FRANK_SETUP_PERSP 0
+#include "frank_setup_float.h"
+#undef FRANK_SETUP_PERSP
+static inline int SETUP_FLOAT(brp_vertex *v0, brp_vertex *v1, brp_vertex *v2) {
+    return frank_setup_float(v0, v1, v2);
+}
+#else
+@ 520 0 1
+#endif
+@ 530 0 43
+#ifdef FRANK_CARMA
+/*
+ * frank-carma: the same in single precision. The x87 code adds a
+ * "magic" double (conv: 1.5 * 2^(52 - k), as a float) so that the low word
+ * of the sum is the value in fixed point with k fraction bits, rounded:
+ * here that is one multiply and a conversion. The products of float inputs
+ * are done in float, not double (24 bits of mantissa): the z buffer
+ * compares the integer part of z, and u, v keep a fraction far below a
+ * texel. Doubles are software on the Cortex-M33: this was a fifth of the
+ * rasteriser's time.
+ */
+static inline uint32_t frank_fixed(float x, float scale) {
+    float y = x * scale;
+    if (y > -2147483520.0f && y < 2147483520.0f)
+        return (uint32_t)(int32_t)(y >= 0.0f ? y + 0.5f : y - 0.5f);
+    return (uint32_t)(int64_t)y;
+}
+
+~ lib/BRender-v1.3.2/drivers/pentprim/fpsetup.c 531
+{
+    /* conv = 1.5 * 2^e as a float: the scale is 2^(52 - e) */
+    union { uint32_t u; float f; } scale_bits;
+    scale_bits.u = (uint32_t)(127 + 52 - ((int)((conv >> 23) & 0xff) - 127)) << 23;
+    const float scale = scale_bits.f;
+    const float p0 = ((brp_vertex *)ebx.ptr_v)->comp_f[comp];
+    const float dp2 = ((brp_vertex *)edx.ptr_v)->comp_f[comp] - p0;
+    const float dp1 = ((brp_vertex *)ecx.ptr_v)->comp_f[comp] - p0;
+    const float pt = ((brp_vertex *)eax.ptr_v)->comp_f[comp];
+    const float pdx = dp1 * *(float *)&workspace.dy2_a - dp2 * *(float *)&workspace.dy1_a;
+    const float pdy = dp2 * *(float *)&workspace.dx1_a - dp1 * *(float *)&workspace.dx2_a;
+    const float pdy_0 = pdy + pdx * *(float *)&workspace.xstep_0;
+    const float pdy_1 = pdy + pdx * *(float *)&workspace.xstep_1;
+    const float pstart = pt + pdx * *(float *)&workspace.t_dx + pdy * *(float *)&workspace.t_dy;
+
+    s_p->dword_low = frank_fixed(pstart, scale) ^ (is_unsigned ? 0x80000000u : 0);
+    s_p->dword_high = frank_fixed(pdy_1, scale);
+    d_p_x->dword_low = frank_fixed(pdx, scale);
+    d_p_x->dword_high = frank_fixed(pdy_0, scale);
+    /* what the x87 code leaves in esi and edi */
+    esi.v = is_unsigned ? s_p->dword_low : s_p->dword_high;
+    edi.v = d_p_x->dword_high;
+}
+#else
+@ 690 0 1
+#endif
++ lib/BRender-v1.3.2/drivers/pentprim/frank_draw_pow2.h a1f2f0f4b412c03ccc50711aabcbc932e20cf53b3d34b83e40e4d44df9606b49 142
+/*
+ * frank-carma: the power-of-2 textured z-buffered spans
+ * (DRAW_ZT_I8_D16_POW2, zb8p2unl.c; DRAW_ZTI_I8_D16_POW2, zb8p2lit.c) as
+ * plain C: the same arithmetic as the translated assembly (the 16.16 values,
+ * z kept "rotated" with its fraction in the high half and the carry added
+ * back in, the y steps picked by the carry of the major edge's fraction),
+ * with every value in a local, so that the per-pixel loop stays in
+ * registers. Included by the two files with FRANK_LIT 0 or 1.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+/* the rows this core draws (fti8pizp.c, pentprim/frank_queue.c) */
+extern int frank_row_filter;
+
+static inline __attribute__((always_inline)) uint32_t frank_rot16(uint32_t x) {
+    return (x >> 16) | (x << 16);
+}
+
+/* z (rotated) += dz with the carry of the add added in (DIR_F), or -= dz
+ * with the borrow taken off (DIR_B) */
+static inline __attribute__((always_inline)) uint32_t frank_step_z(uint32_t z, uint32_t dz, int dirn) {
+    if (dirn == DIR_F) {
+        uint32_t s = z + dz;
+        return s + (s < dz);
+    } else {
+        uint32_t s = z - dz;
+        return s - (z < dz);
+    }
+}
+
+static inline __attribute__((always_inline)) void FRANK_DRAW_POW2(uint32_t *minorX, uint32_t *d_minorX, int dirn,
+                                                                 int32_t *halfCount, int pow2, int lit) {
+    int32_t count = *halfCount;
+    if (count < 0)
+        return;
+
+    const uint32_t mask = (1u << pow2) - 1;
+    const uint32_t vmask = mask << pow2;
+    const uint32_t vshift = 16 - pow2;
+    const uint8_t *const tex = (const uint8_t *)work.texture.base;
+    const uint8_t *const shade = (const uint8_t *)work.shade_table;
+    uint8_t *const colour = (uint8_t *)work.colour.base;
+    uint8_t *const depth = (uint8_t *)work.depth.base;
+    const int32_t cstride = work.colour.stride_b, dstride = work.depth.stride_b;
+
+    uint32_t minor = *minorX;
+    const uint32_t dminor = *d_minorX;
+    uint32_t xm = workspace.xm, xm_f = workspace.xm_f;
+    const uint32_t dxm = workspace.d_xm, dxm_f = workspace.d_xm_f;
+    uint32_t s_z = workspace.s_z, s_i = workspace.s_i, s_u = workspace.s_u, s_v = workspace.s_v;
+    const uint32_t dzx = workspace.d_z_x, dix = workspace.d_i_x, dux = workspace.d_u_x, dvx = workspace.d_v_x;
+    /* the y steps: [0] without the carry, [-2] with it (the _1 values) */
+    const uint32_t *const dzy = (const uint32_t *)&workspace.d_z_y_0;
+    const uint32_t *const diy = (const uint32_t *)&workspace.d_i_y_0;
+    const uint32_t *const duy = (const uint32_t *)&workspace.d_u_y_0;
+    const uint32_t *const dvy = (const uint32_t *)&workspace.d_v_y_0;
+    uint32_t scan = workspace.scanAddress, dep = workspace.depthAddress;
+    uint32_t c_i = s_i, c_u = s_u, c_v = s_v;
+
+    for (;;) {
+        int32_t x0 = (int32_t)(minor >> 16);
+        int32_t n = (int32_t)(xm >> 16) - x0;
+        const int filter = frank_row_filter;
+        if (!((dirn == DIR_F && n > 0) || (dirn == DIR_B && n < 0)) &&
+            !(filter >= 0 && ((scan / (uint32_t)cstride ^ (uint32_t)filter) & 1))) {
+            uint8_t *crow = colour + scan + x0;
+            uint16_t *drow = (uint16_t *)(depth + dep + 2 * x0);
+            uint32_t z = frank_rot16(s_z);
+            uint32_t u = s_u, v = s_v, i = s_i;
+            int32_t idx = n;
+            for (;;) {
+                uint16_t zi = (uint16_t)z;
+                if (lit) {
+                    uint32_t t = tex[((u >> 16) & mask) | ((v >> vshift) & vmask)];
+                    if (zi <= drow[idx] && t != 0) {
+                        drow[idx] = zi;
+                        crow[idx] = shade[t | (((i >> 16) & 0xff) << 8)];
+                    }
+                } else if (zi <= drow[idx]) {
+                    uint32_t t = tex[((u >> 16) & mask) | ((v >> vshift) & vmask)];
+                    if (t != 0) {
+                        drow[idx] = zi;
+                        crow[idx] = (uint8_t)t;
+                    }
+                }
+                z = frank_step_z(z, dzx, dirn);
+                if (dirn == DIR_F) {
+                    if (lit)
+                        i += dix;
+                    v += dvx;
+                    u += dux;
+                    if (++idx > 0)
+                        break;
+                } else {
+                    if (lit)
+                        i -= dix;
+                    v -= dvx;
+                    u -= dux;
+                    if (--idx < 0)
+                        break;
+                }
+            }
+            c_i = i;
+            c_u = u;
+            c_v = v;
+        }
+        /* the next line */
+        uint32_t f = xm_f + dxm_f;
+        int k = f < dxm_f ? -2 : 0; /* the carry: the _1 steps */
+        xm_f = f;
+        if (lit)
+            s_i += diy[k];
+        s_z += dzy[k];
+        s_u += duy[k];
+        s_v += dvy[k];
+        c_i = s_i;
+        c_u = s_u;
+        c_v = s_v;
+        dep += dstride;
+        scan += cstride;
+        minor += dminor;
+        xm += dxm;
+        if (--count < 0)
+            break;
+    }
+
+    *minorX = minor;
+    *halfCount = count;
+    workspace.xm = xm;
+    workspace.xm_f = xm_f;
+    workspace.s_z = s_z;
+    workspace.s_u = s_u;
+    workspace.s_v = s_v;
+    workspace.c_u = c_u;
+    workspace.c_v = c_v;
+    if (lit) {
+        workspace.s_i = s_i;
+        workspace.c_i = c_i;
+    }
+    workspace.scanAddress = scan;
+    workspace.depthAddress = dep;
+}
++ lib/BRender-v1.3.2/drivers/pentprim/frank_queue.c 9aa1a9573eb5b599a25b800507b1a18f938f8f53123e02b8e5876661caac8c43 615
+/*
+ * frank-carma: BRender's rasteriser on both of the RP2350's cores.
+ *
+ * softrend (core 0) transforms, lights, clips and culls; the primitives it
+ * hands to this library are queued instead of drawn: the block's render
+ * function was moved to _reserved0 and FrankPrimEnqueue put in its place
+ * (FrankPrimInstall, at renderBegin). Core 1 takes them off the queue and
+ * runs the real function (triangle setup and spans) while core 0 goes on
+ * with the geometry. Whenever core 0 would otherwise wait (the queue full,
+ * the end of a scene, the start of a frame) the two share the triangles
+ * core 1 takes, after frank-quake2's split of the world spans: both set the
+ * triangle up, core 1 draws its even rows, core 0 its odd ones
+ * (frank_row_filter in the span loops), and core 1 waits for core 0 before
+ * the next one. The order stays the queue's, and no pixel is drawn by both.
+ *
+ * Each core has its own copy of the rasteriser's globals (work, workspace,
+ * the x86emu "registers"): core 1 runs pentprim as built, core 0 a copy of
+ * its objects with every symbol prefixed c0_ (made at link time by
+ * tools/hot_link.sh, with the table frank_c0_map from a function to its
+ * copy). The state side (match.c, core 0) builds its prim_work in
+ * work_state; snapshots of it go into a few slots, each primitive names
+ * its slot, and a core loads the slot into its work before drawing.
+ *
+ * A finished frame (FrankPrimPresent) and a job (FrankPrimJob: the depth
+ * fog) are barriers: core 1 runs them once everything before is drawn.
+ *
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include <string.h>
+
+#include "drv.h"
+#include "match.h"
+#include "work.h"
+
+#ifdef FRANK_CARMA
+
+#include "frank_queue.h"
+
+#define QUEUE_BYTES (8 * 1024) /* power of 2; while it is full, core 0 helps */
+#define WORK_SLOTS_MAX 12 /* from the SRAM heap; 4 static ones if it is short */
+
+enum {
+    ENTRY_PRIM = 2,    /* a primitive: block, vertex count, vertices */
+    ENTRY_SKIP = 3,    /* the rest of the ring until its end */
+    ENTRY_PRESENT = 4, /* a finished frame, copied to the screen */
+    ENTRY_JOB = 5,     /* a function on core 1, in order (the depth fog) */
+};
+
+enum {
+    STATE_PENDING = 0,
+    STATE_CLAIMED = 1,
+    STATE_DONE = 2,
+};
+
+typedef struct {
+    uint8_t type;
+    volatile uint8_t state;
+    uint8_t slot;   /* the work snapshot (primitives) */
+    uint8_t nverts;
+    uint16_t size;  /* the whole entry, a multiple of 4 */
+    int16_t ymin, ymax; /* the rows it may touch (primitives) */
+    uint16_t pad;
+} entry_header;
+
+typedef struct {
+    entry_header h;
+    brp_block *block;
+    brp_vertex v[3];
+} prim_entry;
+
+typedef struct {
+    entry_header h;
+    const void *src;
+} present_entry;
+
+typedef void frank_job_fn(uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, uintptr_t, int, int);
+typedef struct {
+    entry_header h; /* h.nverts: 1 if its rows can be shared (first, step) */
+    frank_job_fn *fn;
+    uintptr_t a[6];
+} job_entry;
+
+extern struct prim_work work_state;
+/* src/rp2350/cg_video.c */
+extern int cg_video_copy_window(void);
+extern void cg_video_show(const void *src);
+extern uint32_t cg_time_us(void);
+
+/* core 0's copy of the rasteriser (tools/hot_link.sh): its work, and the
+ * copy of each render function; none in a build without it */
+typedef struct {
+    void *orig;
+    void *c0;
+} frank_c0_pair;
+extern struct prim_work c0_work __attribute__((weak));
+extern const frank_c0_pair frank_c0_map[] __attribute__((weak));
+extern const int frank_c0_count __attribute__((weak));
+
+static uint8_t queue[QUEUE_BYTES] __attribute__((aligned(8)));
+/* byte counters, free running: written up to q_write (core 0), claimed up
+ * to q_claim, all done before q_read */
+static volatile uint32_t q_write, q_claim, q_read;
+static volatile uint32_t lock_word;
+
+/* the work snapshots: core 0 waits for a free one, so enough that it can
+ * run ahead of the drawing over several state changes */
+static struct prim_work slots_static[4];
+static struct prim_work *slots = slots_static;
+static int nslots = 4;
+static int nslots_used = WORK_SLOTS_MAX; /* "slots N": at most N of them (a test) */
+static volatile uint32_t slot_refs[WORK_SLOTS_MAX], slot_seq[WORK_SLOTS_MAX];
+extern void *cg_sram_malloc(size_t n);
+static int cur_slot = -1;
+static uint32_t work_gen, work_gen_queued;
+static int enabled;
+int frank_prim_c0_enabled = 1; /* "c0help": core 0 shares triangles while it waits */
+
+/* the pair: core 1 publishes a triangle (pair_seq), core 0 draws its odd
+ * rows and says so (pair_done); only while core 0 waits (c0_available) */
+static volatile int c0_available;
+static volatile uint32_t pair_seq, pair_done;
+static prim_entry *volatile pair_prim;
+extern int frank_row_filter;
+extern int c0_frank_row_filter __attribute__((weak));
+
+/* what each core draws now: its rows (none: inflight_active 0) */
+static volatile int inflight_active[2];
+static volatile int16_t inflight_ymin[2], inflight_ymax[2];
+static volatile int present_inflight;
+/* the work snapshot each core has loaded */
+static uint32_t loaded_slot[2] = {~0u, ~0u}, loaded_seq[2];
+
+volatile int frank_prim_skip; /* "noraster": primitives dropped (a test) */
+volatile uint32_t frank_prim_waits; /* core 0 found the queue full */
+/* timing (the console's fps line): core 0 waiting, core 1 drawing, in us */
+volatile uint32_t frank_prim_wait_us, frank_prim_busy_us, frank_prim_frame_wait_us;
+volatile uint32_t frank_prim_c0_prims, frank_prim_c1_prims;
+/* core 0's waits by site: queue full, a work slot, the scene's end */
+volatile uint32_t frank_wait_reserve_us, frank_wait_slot_us, frank_wait_drain_us;
+
+/* core 0 waits for the last frame to be on screen: core 1 shows it at once,
+ * not in the scanout's window (it may tear, but the game does not stall on
+ * the 60 Hz) */
+static volatile int frame_waiting;
+
+static inline void dmb(void) {
+    __asm volatile("dmb" ::: "memory");
+}
+
+static inline void lock(void) {
+    uint32_t expected;
+    do {
+        expected = 0;
+    } while (!__atomic_compare_exchange_n(&lock_word, &expected, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED));
+}
+
+static inline void unlock(void) {
+    __atomic_store_n(&lock_word, 0, __ATOMIC_RELEASE);
+    __asm volatile("sev");
+}
+
+static inline entry_header *entry_at(uint32_t pos) {
+    return (entry_header *)(queue + (pos & (QUEUE_BYTES - 1)));
+}
+
+static inline uint32_t entry_size(uint32_t pos, entry_header *h) {
+    return h->type == ENTRY_SKIP ? QUEUE_BYTES - (pos & (QUEUE_BYTES - 1)) : h->size;
+}
+
+/* core 0's copy of a render function, NULL if there is none; `core`: the
+ * calling core (each has its own one-entry cache) */
+static void *c0_function(void *orig, int core) {
+    static void *last_orig[2], *last_c0[2];
+    if (orig == last_orig[core])
+        return last_c0[core];
+    if (!frank_c0_map || !&c0_work || !&frank_c0_count)
+        return NULL;
+    for (int i = 0; i < frank_c0_count; i++)
+        if (frank_c0_map[i].orig == orig) {
+            last_c0[core] = frank_c0_map[i].c0;
+            last_orig[core] = orig;
+            return last_c0[core];
+        }
+    return NULL;
+}
+
+/* under the lock: q_read past the done entries (and the ring's end) */
+static void advance_read(void) {
+    uint32_t r = q_read;
+    while (r != q_claim) {
+        entry_header *e = entry_at(r);
+        if (e->type != ENTRY_SKIP && e->state != STATE_DONE)
+            break;
+        r += entry_size(r, e);
+    }
+    q_read = r;
+}
+
+/* claim the next entry for core `core`; NULL if there is none it may take */
+static entry_header *claim(int core) {
+    entry_header *got = NULL;
+    lock();
+    for (;;) {
+        uint32_t pos = q_claim;
+        if (pos == q_write || present_inflight)
+            break;
+        entry_header *h = entry_at(pos);
+        if (h->type == ENTRY_SKIP) {
+            q_claim = pos + entry_size(pos, h);
+            continue;
+        }
+        if (h->type == ENTRY_PRESENT || h->type == ENTRY_JOB) {
+            /* core 1's, once all before it is drawn; nothing after it is
+             * claimed until it is done */
+            if (core != 1)
+                break;
+            advance_read(); /* past a ring end skipped just now */
+            if (q_read != pos)
+                break;
+            present_inflight = 1;
+        } else {
+            if (core == 0 && !c0_function(((prim_entry *)h)->block->_reserved0, 0))
+                break;
+            int other = core ^ 1;
+            if (inflight_active[other] && h->ymin <= inflight_ymax[other] && inflight_ymin[other] <= h->ymax)
+                break; /* it may touch what the other core draws now */
+            inflight_ymin[core] = h->ymin;
+            inflight_ymax[core] = h->ymax;
+            inflight_active[core] = 1;
+        }
+        h->state = STATE_CLAIMED;
+        q_claim = pos + h->size;
+        got = h;
+        break;
+    }
+    unlock();
+    return got;
+}
+
+static void finish(int core, entry_header *h) {
+    lock();
+    h->state = STATE_DONE;
+    if (h->type == ENTRY_PRESENT || h->type == ENTRY_JOB)
+        present_inflight = 0;
+    else {
+        inflight_active[core] = 0;
+        __atomic_fetch_sub(&slot_refs[h->slot], 1, __ATOMIC_RELEASE);
+    }
+    advance_read();
+    unlock();
+}
+
+/* draw a claimed primitive on core `core` */
+static void draw(int core, prim_entry *pe) {
+    int s = pe->h.slot;
+    if (loaded_slot[core] != (uint32_t)s || loaded_seq[core] != slot_seq[s]) {
+        if (core)
+            work = slots[s];
+        else
+            c0_work = slots[s];
+        loaded_slot[core] = s;
+        loaded_seq[core] = slot_seq[s];
+    }
+    brp_render_fn *fn = (brp_render_fn *)pe->block->_reserved0;
+    if (!core)
+        fn = (brp_render_fn *)c0_function((void *)fn, 0);
+    if (!frank_prim_skip)
+        fn(pe->block, &pe->v[0], pe->h.nverts > 1 ? &pe->v[1] : NULL, pe->h.nverts > 2 ? &pe->v[2] : NULL, NULL,
+           NULL, NULL, NULL);
+}
+
+/* the render functions whose spans honour frank_row_filter: the textured
+ * z-buffered ones of power-of-2 maps, perspective or not (fti8pizp.c,
+ * zb8p2lit.c, zb8p2unl.c) */
+#define PAIRABLE(X) X(TriangleRender_ZPT_I8_D16_32) X(TriangleRender_ZPT_I8_D16_64) X(TriangleRender_ZPT_I8_D16_128) \
+    X(TriangleRender_ZPT_I8_D16_256) X(TriangleRender_ZT_I8_D16_8) X(TriangleRender_ZT_I8_D16_16)                        \
+    X(TriangleRender_ZT_I8_D16_32) X(TriangleRender_ZT_I8_D16_64) X(TriangleRender_ZT_I8_D16_128)                       \
+    X(TriangleRender_ZT_I8_D16_256) X(TriangleRender_ZTI_I8_D16_8) X(TriangleRender_ZTI_I8_D16_16)                      \
+    X(TriangleRender_ZTI_I8_D16_32) X(TriangleRender_ZTI_I8_D16_64) X(TriangleRender_ZTI_I8_D16_128)                    \
+    X(TriangleRender_ZTI_I8_D16_256)
+#define ENTRY(f) (void *)f,
+static void *const pairable_fns[] = {PAIRABLE(ENTRY)};
+#undef ENTRY
+
+static int pairable(void *fn) {
+    for (unsigned i = 0; i < sizeof(pairable_fns) / sizeof(pairable_fns[0]); i++)
+        if (pairable_fns[i] == fn)
+            return &c0_frank_row_filter != NULL && c0_function(fn, 1) != NULL;
+    return 0;
+}
+
+/* core 0: the odd rows of the triangle core 1 shares, if there is one */
+static int pair_draw(void) {
+    if (pair_done == pair_seq)
+        return 0;
+    dmb();
+    if (pair_prim->h.type == ENTRY_JOB) {
+        job_entry *je = (job_entry *)pair_prim;
+        je->fn(je->a[0], je->a[1], je->a[2], je->a[3], je->a[4], je->a[5], 1, 2);
+    } else {
+        c0_frank_row_filter = 1;
+        draw(0, pair_prim);
+        c0_frank_row_filter = -1;
+    }
+    frank_prim_c0_prims++;
+    dmb();
+    pair_done = pair_seq;
+    __asm volatile("sev");
+    return 1;
+}
+
+/* core 0, in a wait: share core 1's triangles; non-zero if it drew */
+static int help(void) {
+    if (!frank_prim_c0_enabled)
+        return c0_available ? pair_draw() : 0; /* one shared before "c0help" */
+    c0_available = 1;
+    return pair_draw();
+}
+
+/* core 0, out of a wait: no more triangles, after the one shared already
+ * (core 1 publishes only under the lock, while c0_available) */
+static void help_end(void) {
+    if (!c0_available)
+        return;
+    lock();
+    c0_available = 0;
+    unlock();
+    pair_draw();
+}
+
+/* core 1: draw a primitive, with core 0 if it waits */
+volatile uint32_t frank_prim_pairable, frank_prim_c0_free;
+
+static void draw_core1(prim_entry *pe) {
+    int paired = 0;
+    int p = pairable(pe->block->_reserved0);
+    frank_prim_pairable += p;
+    frank_prim_c0_free += c0_available;
+    if (c0_available && p) {
+        lock();
+        if (c0_available) {
+            pair_prim = pe;
+            dmb();
+            pair_seq++;
+            paired = 1;
+        }
+        unlock(); /* (sev) */
+    }
+    if (paired) {
+        frank_row_filter = 0;
+        draw(1, pe);
+        frank_row_filter = -1;
+        while (pair_done != pair_seq)
+            __asm volatile("wfe");
+    } else {
+        draw(1, pe);
+    }
+}
+
+/* core 0: room for n bytes, contiguous; returns the entry's address */
+static void *reserve(uint32_t n) {
+    for (;;) {
+        uint32_t w = q_write, r = q_read;
+        uint32_t off = w & (QUEUE_BYTES - 1);
+        uint32_t to_end = QUEUE_BYTES - off;
+        uint32_t need = n <= to_end ? n : to_end + n;
+        if (QUEUE_BYTES - (w - r) >= need + 4) {
+            if (n > to_end) {
+                entry_header *skip = (entry_header *)(queue + off);
+                skip->type = ENTRY_SKIP;
+                skip->state = STATE_DONE;
+                skip->size = 0;
+                dmb();
+                q_write = w + to_end;
+                off = 0;
+            }
+            help_end();
+            return queue + off;
+        }
+        frank_prim_waits++;
+        uint32_t t0 = cg_time_us();
+        if (!help())
+            __asm volatile("wfe");
+        uint32_t dt = cg_time_us() - t0;
+        frank_prim_wait_us += dt;
+        frank_wait_reserve_us += dt;
+    }
+}
+
+static void commit(uint32_t n) {
+    dmb();
+    q_write += n;
+    __asm volatile("sev");
+}
+
+/* core 0, at the end of renderBegin: the next primitive needs a new copy */
+void FrankPrimWorkChanged(void) {
+    work_gen++;
+}
+
+/* core 0: a snapshot of work_state for the primitives from now on */
+static void new_slot(void) {
+    if (cur_slot < 0 && slots == slots_static) {
+        for (int n = WORK_SLOTS_MAX; n > 4; n -= 2) {
+            struct prim_work *p = cg_sram_malloc(sizeof(struct prim_work) * n);
+            if (p) {
+                slots = p;
+                nslots = n;
+                break;
+            }
+        }
+    }
+    int n = nslots < nslots_used ? nslots : nslots_used;
+    int s = (cur_slot + 1) % n;
+    while (__atomic_load_n(&slot_refs[s], __ATOMIC_ACQUIRE) != 0) {
+        uint32_t t0 = cg_time_us();
+        if (!help())
+            __asm volatile("wfe");
+        uint32_t dt = cg_time_us() - t0;
+        frank_prim_wait_us += dt;
+        frank_wait_slot_us += dt;
+    }
+    help_end();
+    slots[s] = work_state;
+    slot_seq[s]++;
+    dmb();
+    cur_slot = s;
+}
+
+static inline int16_t clamp_row(float y, int up) {
+    if (!(y > -1000.0f && y < 1000.0f)) /* NaN, or nonsense: all rows */
+        return up ? 32767 : -32768;
+    int i = (int)y;
+    return (int16_t)(up ? i + 2 : i - 2);
+}
+
+/* core 0: a primitive for the cores */
+static void BR_ASM_CALL FrankPrimEnqueue(struct brp_block *block, brp_vertex *v0, brp_vertex *v1, brp_vertex *v2,
+                                         br_uint_16 *fp_vertices, br_uint_16 *fp_edges, br_vector4 *fp_eqn,
+                                         struct temp_face *tfp) {
+    if (work_gen != work_gen_queued || cur_slot < 0) {
+        new_slot();
+        work_gen_queued = work_gen;
+    }
+    uint32_t nv = v2 ? 3 : v1 ? 2 : 1;
+    uint32_t size = (uint32_t)(sizeof(prim_entry) - sizeof(brp_vertex) * (3 - nv));
+    prim_entry *pe = reserve(size);
+    pe->h.type = ENTRY_PRIM;
+    pe->h.state = STATE_PENDING;
+    pe->h.slot = (uint8_t)cur_slot;
+    pe->h.nverts = (uint8_t)nv;
+    pe->h.size = (uint16_t)size;
+    pe->block = block;
+    pe->v[0] = *v0;
+    float ylo = v0->comp_f[C_SY], yhi = ylo;
+    if (nv > 1) {
+        pe->v[1] = *v1;
+        float y = v1->comp_f[C_SY];
+        ylo = y < ylo ? y : ylo;
+        yhi = y > yhi ? y : yhi;
+    }
+    if (nv > 2) {
+        pe->v[2] = *v2;
+        float y = v2->comp_f[C_SY];
+        ylo = y < ylo ? y : ylo;
+        yhi = y > yhi ? y : yhi;
+    }
+    pe->h.ymin = clamp_row(ylo, 0);
+    pe->h.ymax = clamp_row(yhi, 1);
+    __atomic_fetch_add(&slot_refs[cur_slot], 1, __ATOMIC_RELAXED);
+    commit(size);
+}
+
+/* core 0: the frame in src (the game's back buffer) goes to the screen, in
+ * order: after the primitives drawn into it, before the next ones */
+void FrankPrimPresent(const void *src) {
+    present_entry *pe = reserve(sizeof(present_entry));
+    pe->h.type = ENTRY_PRESENT;
+    pe->h.state = STATE_PENDING;
+    pe->h.size = sizeof(present_entry);
+    pe->src = src;
+    commit(sizeof(present_entry));
+}
+
+/* core 0: fn(a0..a5) on core 1, after everything queued before it, before
+ * anything queued after it; non-zero if queued (else the caller runs it).
+ * (A plain job is called with 2 more arguments it does not take: harmless
+ * in the AAPCS.) */
+static int job(void *fn, int rows, uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5) {
+    if (!enabled)
+        return 0;
+    job_entry *je = reserve(sizeof(job_entry));
+    je->h.nverts = (uint8_t)rows;
+    je->h.type = ENTRY_JOB;
+    je->h.state = STATE_PENDING;
+    je->h.size = sizeof(job_entry);
+    je->fn = (frank_job_fn *)fn;
+    je->a[0] = a0;
+    je->a[1] = a1;
+    je->a[2] = a2;
+    je->a[3] = a3;
+    je->a[4] = a4;
+    je->a[5] = a5;
+    commit(sizeof(job_entry));
+    return 1;
+}
+
+int FrankPrimJob(void *fn, uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5) {
+    return job(fn, 0, a0, a1, a2, a3, a4, a5);
+}
+
+/* the same for fn(a0..a5, first row, row step): its rows shared with core 0 */
+int FrankPrimJobRows(void *fn, uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5) {
+    return job(fn, 1, a0, a1, a2, a3, a4, a5);
+}
+
+/* core 0, renderBegin: the block goes through the queue from now on */
+void FrankPrimInstall(struct brp_block *block) {
+    if (!enabled || block->render == (brp_render_fn *)FrankPrimEnqueue)
+        return;
+    block->_reserved0 = (void *)block->render;
+    block->render = (brp_render_fn *)FrankPrimEnqueue;
+}
+
+/* core 0: until everything queued is done, drawing what it may */
+static void drain(void) {
+    while (q_read != q_write)
+        if (!help())
+            __asm volatile("wfe");
+    help_end();
+}
+
+/* core 0, the start of a race frame: the last frame is on screen */
+void FrankPrimDrainFrame(void) {
+    uint32_t t0 = cg_time_us();
+    frame_waiting = 1;
+    __asm volatile("sev");
+    drain();
+    frame_waiting = 0;
+    frank_prim_frame_wait_us += cg_time_us() - t0;
+}
+
+/* core 0, the library's flush (end of a scene): everything drawn */
+volatile int frank_defer_flush;
+
+void FrankPrimDrain(void) {
+    uint32_t t0 = cg_time_us();
+    drain();
+    uint32_t dt = cg_time_us() - t0;
+    frank_prim_wait_us += dt;
+    frank_wait_drain_us += dt;
+}
+
+int frank_prim_slots(void) {
+    return nslots;
+}
+
+void frank_prim_use_slots(int n) {
+    nslots_used = n < 1 ? 1 : n;
+}
+
+void FrankPrimEnable(int on) {
+    enabled = on;
+}
+
+/* core 1: runs what is queued; returns non-zero if it did anything. At
+ * most `budget` primitives, so that the caller's other work (the sound
+ * mix) is not held up. */
+int FrankPrimService(int budget) {
+    int did = 0;
+    uint32_t t0 = cg_time_us();
+    while (budget > 0) {
+        uint32_t pos = q_claim;
+        if (pos == q_write)
+            break;
+        /* a frame to show: in the scanout's window, unless core 0 waits */
+        entry_header *next = entry_at(pos);
+        if (next->type == ENTRY_PRESENT && !frame_waiting && !cg_video_copy_window())
+            break;
+        entry_header *h = claim(1);
+        if (!h)
+            break;
+        if (h->type == ENTRY_PRESENT) {
+            cg_video_show(((present_entry *)h)->src);
+        } else if (h->type == ENTRY_JOB) {
+            job_entry *je = (job_entry *)h;
+            int paired = 0;
+            if (je->h.nverts && c0_available) {
+                lock();
+                if (c0_available) {
+                    pair_prim = (prim_entry *)h;
+                    dmb();
+                    pair_seq++;
+                    paired = 1;
+                }
+                unlock();
+            }
+            je->fn(je->a[0], je->a[1], je->a[2], je->a[3], je->a[4], je->a[5], 0, paired ? 2 : 1);
+            if (paired)
+                while (pair_done != pair_seq)
+                    __asm volatile("wfe");
+        } else {
+            draw_core1((prim_entry *)h);
+            frank_prim_c1_prims++;
+            budget--;
+        }
+        finish(1, h);
+        did = 1;
+    }
+    if (did)
+        frank_prim_busy_us += cg_time_us() - t0;
+    return did;
+}
+
+#endif
++ lib/BRender-v1.3.2/drivers/pentprim/frank_queue.h 9576abce02e6ed9935f98e500e1d986c5127512a57da33921d88c4f1428382d8 22
+/*
+ * frank-carma: the rasteriser on the second core (frank_queue.c).
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#ifndef FRANK_QUEUE_H
+#define FRANK_QUEUE_H
+
+struct brp_block;
+
+/* core 0 */
+void FrankPrimInstall(struct brp_block *block);
+void FrankPrimWorkChanged(void);
+void FrankPrimDrain(void);
+/* non-zero: the library's flush does not wait (the caller drains later) */
+extern volatile int frank_defer_flush;
+void FrankPrimEnable(int on);
+void FrankPrimPresent(const void *src);
+
+/* core 1 */
+int FrankPrimService(int budget);
+
+#endif
++ lib/BRender-v1.3.2/drivers/pentprim/frank_setup_float.h c60516311959084810384342345687657aa0dfb3a6b5799a9cd6b7bed54a56f7 156
+/*
+ * frank-carma: SETUP_FLOAT (the triangle's area, its vertices in Y
+ * order, the edge gradients and the X intercepts of the edges) in single
+ * precision, for fpsetup.c and pfpsetup.c. The x87 code (kept under #else
+ * in both) runs on x86emu's software long doubles, which are software
+ * doubles on the Cortex-M33.
+ *
+ * The results are those of the x87 code: the counts, the vertex order and
+ * the direction are the same integer operations; the edge gradients and the
+ * X intercepts are the same values in 16.16 fixed point, to a unit or so in
+ * the last place: the x87 code adds 1.5 * 2^36 (fp_conv_d16, fconv_d16_*)
+ * so that the low word of the double is the value rounded to 16.16, which
+ * is frank_fixed16() here. The three gradients are three divides, where the
+ * x87 code shares one, R = 1 / (dy1 dy2 dy3); the area's sign (the edge
+ * direction) is computed with a fused multiply-add.
+ *
+ * FRANK_SETUP_PERSP: the variant of pfpsetup.c, which also keeps the
+ * vertices (workspace.v0..v2, top_mid_bot_vertices) and has the direction
+ * in work.tsl, not in workspace.flip (that keeps the flip table's bit).
+ */
+#ifndef FRANK_SETUP_FLOAT_H
+#define FRANK_SETUP_FLOAT_H
+
+#include <math.h>
+#include <stdint.h>
+#include <string.h>
+
+static inline uint32_t frank_fixed16(float x) {
+    float y = x * 65536.0f;
+    if (y > -2147483520.0f && y < 2147483520.0f)
+        return (uint32_t)(int32_t)(y >= 0.0f ? y + 0.5f : y - 0.5f);
+    return (uint32_t)(int64_t)y;
+}
+
+/* floor of a positive float as the x87 code does it, with integer operations */
+static inline uint32_t frank_float_floor(float f) {
+    union { float f; uint32_t u; } b = { f };
+    uint32_t sh = ((((127u + 23u) << 23) | 0x07fffffu) - b.u) >> 23;
+    return ((b.u & 0x007fffffu) | (1u << 23)) >> (sh & 31);
+}
+
+static inline uint32_t frank_float_bits(float f) {
+    union { float f; uint32_t u; } b = { f };
+    return b.u;
+}
+
+#define FRANK_SETUP_STORE_F(dst, val) do { float _v = (val); memcpy(&(dst), &_v, 4); } while (0)
+
+#endif
+
+static inline __attribute__((always_inline)) int
+#if FRANK_SETUP_PERSP
+frank_setup_float_persp
+#else
+frank_setup_float
+#endif
+(brp_vertex *v0, brp_vertex *v1, brp_vertex *v2) {
+    const float x0 = v0->comp_f[C_SX], y0 = v0->comp_f[C_SY];
+    const float dx1 = v1->comp_f[C_SX] - x0, dx2 = v2->comp_f[C_SX] - x0;
+    const float dy1 = v1->comp_f[C_SY] - y0, dy2 = v2->comp_f[C_SY] - y0;
+    const float a = 1.0f / fmaf(dx1, dy2, -(dx2 * dy1));
+
+#if FRANK_SETUP_PERSP
+    workspace.v0 = v0;
+    workspace.v1 = v1;
+    workspace.v2 = v2;
+#endif
+    /* the order of the vertices in Y: the compares of the float bits */
+    const uint32_t b0 = frank_float_bits(y0), b1 = frank_float_bits(v1->comp_f[C_SY]),
+                   b2 = frank_float_bits(v2->comp_f[C_SY]);
+    const uint32_t order = (uint32_t)(b1 < b0) << 2 | (uint32_t)(b2 < b0) << 1 | (uint32_t)(b2 < b1);
+    brp_vertex *const vt = workspace.v0_array[sort_table_0[order]];
+    brp_vertex *const vm = workspace.v0_array[sort_table_1[order]];
+    brp_vertex *const vb = workspace.v0_array[sort_table_2[order]];
+    workspace.flip = flip_table[order];
+
+    const float xt = vt->comp_f[C_SX], yt = vt->comp_f[C_SY];
+    const float xm = vm->comp_f[C_SX], ym = vm->comp_f[C_SY];
+    const float xb = vb->comp_f[C_SX], yb = vb->comp_f[C_SY];
+    uint32_t y_t = frank_float_floor(yt), y_m = frank_float_floor(ym);
+    const uint32_t y_b = frank_float_floor(yb);
+    float dsy1 = ym - yt, dsy2 = yb - ym;
+    if (y_t == y_m) {
+        if (y_t == y_b) {
+            workspace.topCount = -1;
+            workspace.bottomCount = -1;
+            eax.ptr_v = vt;
+            ebx.ptr_v = vm;
+            edx.ptr_v = vb;
+            return FPSETUP_EMPTY_TRIANGLE;
+        }
+        dsy1 = 1.0f;
+    } else if (y_m == y_b) {
+        dsy2 = 1.0f;
+    }
+    const float dsy3 = yb - yt;
+
+    FRANK_SETUP_STORE_F(workspace.iarea, a);
+    FRANK_SETUP_STORE_F(workspace.dx1_a, dx1 * a);
+    FRANK_SETUP_STORE_F(workspace.dy2_a, dy2 * a);
+    FRANK_SETUP_STORE_F(workspace.dx2_a, dx2 * a);
+    FRANK_SETUP_STORE_F(workspace.dy1_a, dy1 * a);
+
+    /* the edges' direction (left to right or right to left) */
+    const uint32_t dir = (flip_table[order] ^ frank_float_bits(a)) >> 31;
+#if FRANK_SETUP_PERSP
+    top_mid_bot_vertices[0] = vt;
+    top_mid_bot_vertices[1] = vm;
+    top_mid_bot_vertices[2] = vb;
+    work.tsl.direction = (int32_t)dir;
+#else
+    workspace.flip = dir;
+#endif
+
+    /* the edge gradients: top to middle, top to bottom (major), middle to bottom */
+    const float g1 = (xm - xt) / dsy1;
+    const float gm = (xb - xt) / dsy3;
+    const float g2 = (xb - xm) / dsy2;
+
+    /* the counts */
+    y_t++;
+    workspace.t_y = y_t;
+    workspace.topCount = (int32_t)(y_m - y_t);
+    y_m++;
+    workspace.bottomCount = (int32_t)(y_b - y_m);
+
+    /* the X intercepts with the top and middle scanlines */
+    const float t_dy = (float)(int32_t)y_t - yt;
+    const float m_dy = (float)(int32_t)y_m - ym;
+    FRANK_SETUP_STORE_F(workspace.t_dy, t_dy);
+    const uint32_t fxt = frank_fixed16(xt);
+    const uint32_t d_x1 = frank_fixed16(g1), d_xm = frank_fixed16(gm), d_x2 = frank_fixed16(g2);
+    workspace.x1 = fxt + frank_fixed16(t_dy * g1) + (dir ? 0x10000u : 0);
+    workspace.xm = fxt + frank_fixed16(t_dy * gm) + (dir ? 0 : 0x10000u);
+    workspace.x2 = frank_fixed16(xm) + frank_fixed16(m_dy * g2) + (dir ? 0x10000u : 0);
+    workspace.d_x1 = d_x1;
+    workspace.d_xm = d_xm;
+    workspace.d_x2 = d_x2;
+
+    /* the start's X offset, the X steps of the major edge */
+    const int32_t t_x = (int32_t)workspace.xm >> 16;
+    const int32_t xstep = (int32_t)d_xm >> 16;
+    FRANK_SETUP_STORE_F(workspace.t_dx, (float)t_x - xt);
+    FRANK_SETUP_STORE_F(workspace.xstep_0, (float)xstep);
+    FRANK_SETUP_STORE_F(workspace.xstep_1, (float)(xstep + 1));
+
+    /* the registers as the x87 code leaves them */
+    eax.ptr_v = vt;
+    ebx.ptr_v = workspace.v0;
+    ecx.ptr_v = workspace.v1;
+    edx.ptr_v = workspace.v2;
+    esi.v = d_x1;
+    edi.v = d_x2;
+    ebp.v = y_t;
+    return FPSETUP_SUCCESS;
+}
+= lib/BRender-v1.3.2/drivers/pentprim/fti8pizp.c 0677eb51865a75bb08f909d3bd3668abfb4986d997b8c302cf23bfd4397338d0 a3defb7b76105ae6d97547bd96ca410a7880b8a8feb82878deb1fac24af0818e
+@ 40 0 7
+#ifdef FRANK_CARMA
+/* frank-carma: the rows this core draws when two share a triangle
+ * (pentprim/frank_queue.c): -1 all, 0 the even ones, 1 the odd ones. Each
+ * core has its own (core 0's copy of this object: c0_frank_row_filter). */
+int frank_row_filter = -1;
+#endif
+
+@ 82 1 265
+#if defined(FRANK_CARMA) && !defined(FRANK_ZPT_X86)
+/*
+ * frank-carma: the perspective span in plain C, the same arithmetic
+ * as the translated assembly below (ScanlineRender_ZPT_I8_D16_x86): u and v
+ * are a texel offset (bytes of src, stepped by incu/decu, incv/decv) and an
+ * error numerator against the shared denominator, which moves them a texel
+ * at a time; z is rotated (the fraction in the high half) with the carry
+ * added back in. In locals, so that the loop stays in registers; the scan
+ * state left in work.tsl is not used after a span (the trapezium sets it
+ * again for each row).
+ */
+/*
+ * frank-carma: the perspective span subdivided (as Quake draws its
+ * spans): the texel is exact every FRANK_ZPT_BLOCK pixels, one divide,
+ * and steps linearly in 16.16 in between; the exact span (below) does an
+ * error numerator and a carry loop for u and v at every pixel. u and v are
+ * floor(pu/pq) and floor(pv/pq) texels from the span's first texel (all the
+ * exact span's u, v directions are that); the texture is W x W, W = 256 >>
+ * pre, and src = v W + u. "zptsub" switches back to the exact span.
+ */
+int frank_zpt_sub = 1;
+#define FRANK_ZPT_BLOCK 16
+static inline __attribute__((always_inline)) void ScanlineRender_ZPT_sub(int dirn, const tSize_specific_params *sp) {
+    const int lw = 8 - sp->pre;
+    const uint32_t wm = (1u << lw) - 1;
+    const uint8_t *const tex = (const uint8_t *)work.texture.base;
+    const uint32_t src = work.tsl.source;
+    uint8_t *dest = (uint8_t *)work.tsl.start;
+    const uint8_t *const end = (const uint8_t *)work.tsl.end;
+    uint16_t *zd = (uint16_t *)work.tsl.zstart;
+    uint32_t z = ((uint32_t)work_pz_current >> 16) | ((uint32_t)work_pz_current << 16);
+    const uint32_t dz = work.tsl.dz;
+    int n = (dirn == DIR_F ? (int)(end - dest) : (int)(dest - end)) + 1;
+    float q = (float)(int32_t)work.pq.current, dq = (float)(int32_t)work.pq.grad_x;
+    float pu = (float)(int32_t)work.pu.current, du = (float)(int32_t)work.pu.grad_x;
+    float pv = (float)(int32_t)work.pv.current, dv = (float)(int32_t)work.pv.grad_x;
+    if (dirn == DIR_B) {
+        dq = -dq;
+        du = -du;
+        dv = -dv;
+    }
+    /* in 16.16, with 1024 texels added (positive for the conversion) */
+    const float bu = (float)(src & wm) + 1024.0f, bv = (float)((src >> lw) & wm) + 1024.0f;
+    float iq = 1.0f / q;
+    int32_t u = (int32_t)((pu * iq + bu) * 65536.0f), v = (int32_t)((pv * iq + bv) * 65536.0f);
+    if (n < 1)
+        n = 1;
+    while (n > 0) {
+        int m = n < FRANK_ZPT_BLOCK ? n : FRANK_ZPT_BLOCK;
+        /* the next block's first pixel, or this span's last */
+        const int ahead = n > m ? m : m - 1;
+        int32_t u1 = u, v1 = v, su = 0, sv = 0;
+        if (ahead > 0) {
+            q += dq * (float)ahead;
+            pu += du * (float)ahead;
+            pv += dv * (float)ahead;
+            iq = 1.0f / q;
+            u1 = (int32_t)((pu * iq + bu) * 65536.0f);
+            v1 = (int32_t)((pv * iq + bv) * 65536.0f);
+            if (ahead == FRANK_ZPT_BLOCK) {
+                su = (u1 - u) >> 4;
+                sv = (v1 - v) >> 4;
+            } else {
+                su = (u1 - u) / ahead;
+                sv = (v1 - v) / ahead;
+            }
+        }
+        n -= m;
+        do {
+            const uint8_t t = tex[((((uint32_t)v >> 16) & wm) << lw) | (((uint32_t)u >> 16) & wm)];
+            if ((uint16_t)z <= *zd && t != 0) {
+                *zd = (uint16_t)z;
+                *dest = t;
+            }
+~ssssssssssss lib/BRender-v1.3.2/drivers/pentprim/fti8_piz.c 95
+                dest++;
+                zd++;
+                uint32_t s2 = z + dz;
+                z = s2 + (s2 < dz);
+            } else {
+                dest--;
+                zd--;
+                uint32_t s2 = z - dz;
+                z = s2 - (z < dz);
+            }
+            u += su;
+            v += sv;
+        } while (--m);
+        u = u1;
+        v = v1;
+    }
+}
+static void __attribute__((noipa)) ScanlineRender_ZPT_sub_F(const tSize_specific_params *sp) {
+    ScanlineRender_ZPT_sub(DIR_F, sp);
+}
+static void __attribute__((noipa)) ScanlineRender_ZPT_sub_B(const tSize_specific_params *sp) {
+    ScanlineRender_ZPT_sub(DIR_B, sp);
+}
+
+#define FRANK_SETL(src, l) (((src) & ~0xffu) | ((l) & 0xffu))
+#define FRANK_SETH(src, h) (((src) & ~0xff00u) | (((h) & 0xffu) << 8))
+static inline __attribute__((always_inline)) void ScanlineRender_ZPT_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
+    (void)fogging;
+    (void)blend;
+    if (frank_row_filter >= 0 && (((uint32_t)workspace.scanAddress / (uint32_t)work.colour.stride_b ^ (uint32_t)frank_row_filter) & 1))
+        return;
+    if (frank_zpt_sub) {
+        if (dirn == DIR_F)
+            ScanlineRender_ZPT_sub_F(sized_params);
+        else
+            ScanlineRender_ZPT_sub_B(sized_params);
+        return;
+    }
+    const uint32_t pre = sized_params->pre, post1 = sized_params->post1, post2 = sized_params->post2;
+    const uint32_t incu = sized_params->incu, decu = sized_params->decu;
+    const uint32_t incv = sized_params->incv, decv = sized_params->decv;
+    uint32_t un = work.pu.current, du = work.pu.grad_x;
+    uint32_t vn = work.pv.current, dv = work.pv.grad_x;
+~ssss lib/BRender-v1.3.2/drivers/pentprim/fti8pizp.c 92
+        un -= work.pq.current;
+        du -= work.pq.grad_x;
+    }
+~ssss lib/BRender-v1.3.2/drivers/pentprim/fti8pizp.c 109
+        vn -= work.pq.current;
+        dv -= work.pq.grad_x;
+    }
+    const uint8_t *const tex = (const uint8_t *)work.texture.base;
+    uint32_t src = work.tsl.source;
+    uint8_t *dest = (uint8_t *)work.tsl.start;
+    const uint8_t *const end = (const uint8_t *)work.tsl.end;
+    uint16_t *zd = (uint16_t *)work.tsl.zstart;
+    uint32_t z = ((uint32_t)work_pz_current >> 16) | ((uint32_t)work_pz_current << 16);
+    const uint32_t dz = work.tsl.dz;
+    uint32_t den = work.pq.current;
+    const uint32_t dden = work.tsl.ddenominator;
+
+    for (;;) {
+        uint8_t t = tex[src];
+        if ((uint16_t)z <= *zd && t != 0) {
+            *zd = (uint16_t)z;
+            *dest = t;
+        }
+        src <<= pre;
+~ssssssss lib/BRender-v1.3.2/drivers/pentprim/fti8_piz.c 95
+            dest++;
+            zd++;
+            if (dest > end)
+                return;
+            uint32_t s2 = z + dz;
+            z = s2 + (s2 < dz);
+            den += dden;
+            un += du;
+        } else {
+            dest--;
+            zd--;
+            if (dest < end)
+                return;
+            uint32_t s2 = z - dz;
+            z = s2 - (z < dz);
+            den -= dden;
+            un -= du;
+        }
+
+        /* u */
+~ssssssss lib/BRender-v1.3.2/drivers/pentprim/fti8pizp.c 304
+            if ((int32_t)un < 0) {
+                do {
+                    src = FRANK_SETL(src, src - decu);
+                    du += dden;
+                    un += den;
+                } while ((int32_t)un < 0);
+            } else if ((int32_t)un >= (int32_t)den) {
+                do {
+                    src = FRANK_SETL(src, src + incu);
+                    du -= dden;
+                    un -= den;
+                } while ((int32_t)un >= (int32_t)den);
+            }
+        } else if (udirn == eScan_direction_i) {
+            if ((int32_t)un >= 0) {
+                do {
+                    src = FRANK_SETL(src, src + incu);
+                    du -= dden;
+                    un -= den;
+                } while ((int32_t)un >= 0);
+            }
+        } else { /* d */
+            if ((int32_t)un < 0) {
+                uint32_t carry;
+                do {
+                    src = FRANK_SETL(src, src - decu);
+                    du += dden;
+                    un += den;
+                    carry = un < den;
+                } while (!carry);
+            }
+        }
+
+        /* v (dirn applies to the numerator step) */
+        if (dirn == DIR_F)
+            vn += dv;
+        else
+            vn -= dv;
+~ssssssss lib/BRender-v1.3.2/drivers/pentprim/fti8pizp.c 425
+            if ((int32_t)vn < 0) {
+                do {
+                    src = FRANK_SETH(src, (src >> 8) - decv);
+                    dv += dden;
+                    vn += den;
+                } while ((int32_t)vn < 0);
+            } else if ((int32_t)vn >= (int32_t)den) {
+                do {
+                    src = FRANK_SETH(src, (src >> 8) + incv);
+                    dv -= dden;
+                    vn -= den;
+                } while ((int32_t)vn >= (int32_t)den);
+            }
+        } else if (vdirn == eScan_direction_i) {
+            if ((int32_t)vn >= 0) {
+                do {
+                    src = FRANK_SETH(src, (src >> 8) + incv);
+                    dv -= dden;
+                    vn -= den;
+                } while ((int32_t)vn >= 0);
+            }
+        } else { /* d */
+            if ((int32_t)vn < 0) {
+                uint32_t carry;
+                do {
+                    src = FRANK_SETH(src, (src >> 8) - decv);
+                    dv += dden;
+                    vn += den;
+                    carry = vn < den;
+                } while (!carry);
+            }
+        }
+
+        src >>= post1;
+        src &= post2;
+    }
+}
+#define ScanlineRender_ZPT_I8_D16 ScanlineRender_ZPT_I8_D16_x86
+#endif
+
+static inline __attribute__((always_inline)) void ScanlineRender_ZPT_I8_D16(int dirn, tSize_specific_params *sized_params, int udirn, int vdirn, tFog_enabled fogging, tBlend_enabled blend) {
+#ifdef FRANK_CARMA
+    // frank-carma: the "registers", the flags and the scan state as
+    // locals (the globals of x86emu.c and work.tsl), so that they live in
+    // registers and are not reloaded after each byte stored; written back
+    // on return (the callers reload the registers they use)
+    x86_reg eax, ebx, ecx, edx, esi, edi, ebp;
+    struct {
+        uint32_t cf;
+~ssssssss lib/BRender-v1.3.2/x86emu/include/x86emu.h 146
+    } x86_state = { 0, 0 };
+    /* a row the other core draws (nothing after the span reads what it
+     * leaves in work.tsl) */
+    if (frank_row_filter >= 0 && (((uint32_t)workspace.scanAddress / (uint32_t)work.colour.stride_b ^ (uint32_t)frank_row_filter) & 1))
+        return;
+    struct perspective_scan tsl = work.tsl;
+    const tSize_specific_params sp = *sized_params;
+#else
+#define tsl work.tsl
+#define sp (*sized_params)
+#endif
+@ 124 8 8
+    // mov		tsl.u_numerator, edx
+    tsl.u_numerator = edx.v;
+    // mov		tsl.du_numerator, esi
+    tsl.du_numerator = esi.v;
+    // mov		tsl.v_numerator, ebp
+    tsl.v_numerator = ebp.v;
+    // mov		tsl.dv_numerator, edi
+    tsl.dv_numerator = edi.v;
+@ 134 6 6
+    // mov		eax,tsl.source
+    eax.v = tsl.source;
+    // mov		edi,tsl.start
+    edi.ptr_v = tsl.start;
+    // mov		ebp,tsl.zstart
+    ebp.ptr_v = tsl.zstart;
+@ 146 6 6
+    // mov		tsl.denominator,edx
+    tsl.denominator = edx.v;
+    // mov		tsl.z,ebx
+    tsl.z = ebx.v;
+    // mov		tsl.dest,edi
+    tsl.dest = edi.ptr_v;
+@ 174 2 2
+    // mov		edi,tsl.dest
+    edi.ptr_8 = (uint8_t*)tsl.dest;
+@ 243 3 3
+    eax.v <<= sp.pre;
+    // mov		ecx,tsl._end
+    ecx.ptr_v = tsl.end;
+@ 256 1 1
+        { work.tsl = tsl; return; }
+@ 261 4 4
+    // mov		ecx,tsl.dz
+    ecx.v = tsl.dz;
+    // mov		tsl.dest,edi
+    tsl.dest = edi.ptr_v;
+@ 267 2 2
+    // mov		tsl.zdest,ebp
+    tsl.zdest = ebp.ptr_v;
+@ 283 10 10
+    // mov		edx,tsl.denominator
+    edx.v = tsl.denominator;
+    // mov		tsl.z,ebx
+    tsl.z = ebx.v;
+    // mov		ebp,tsl.ddenominator
+    ebp.v = tsl.ddenominator;
+    // mov		ebx,tsl.u_numerator
+    ebx.v = tsl.u_numerator;
+    // mov		edi,tsl.du_numerator
+    edi.v = tsl.du_numerator;
+@ 299 2 2
+    // mov		ecx,tsl.v_numerator
+    ecx.v = tsl.v_numerator;
+@ 315 1 1
+        eax.l -= sp.decu;
+@ 324 2 2
+        // mov		tsl.du_numerator,edi
+        tsl.du_numerator = edi.v;
+@ 338 1 1
+        eax.l += sp.incu;
+@ 348 2 2
+        // mov		tsl.du_numerator,edi
+        tsl.du_numerator = edi.v;
+@ 372 1 1
+            eax.l += sp.incu;
+@ 377 1 1
+            eax.l -= sp.decu;
+@ 403 2 2
+		// mov		tsl.du_numerator,edi
+        tsl.du_numerator = edi.v;
+@ 411 4 4
+    // mov		edi,tsl.dv_numerator
+    edi.v = tsl.dv_numerator;
+    // mov		tsl.u_numerator,ebx
+    tsl.u_numerator = ebx.v;
+@ 419 2 2
+    // mov		tsl.denominator,edx
+    tsl.denominator = edx.v;
+@ 437 1 1
+        eax.h -= sp.decv;
+@ 446 2 2
+        // mov		tsl.dv_numerator,edi
+        tsl.dv_numerator = edi.v;
+@ 460 1 1
+        eax.h += sp.incv;
+@ 470 2 2
+        // mov		tsl.dv_numerator,edi
+        tsl.dv_numerator = edi.v;
+@ 497 1 1
+            eax.h += sp.incv;
+@ 499 1 1
+            eax.h -= sp.decv;
+@ 525 2 2
+		// mov		tsl.dv_numerator,edi
+        tsl.dv_numerator = edi.v;
+@ 536 3 3
+    eax.v >>= sp.post1;
+    // mov	tsl.v_numerator,ecx
+    tsl.v_numerator = ecx.v;
+@ 541 3 3
+    eax.v &= sp.post2;
+    // mov		ebp,tsl.zdest
+    ebp.ptr_v = tsl.zdest;
+@ 545 2 2
+    // mov		ebx,tsl.z
+    ebx.v = tsl.z;
+@ 550 0 7
+#if defined(FRANK_CARMA) && !defined(FRANK_ZPT_X86)
+#undef ScanlineRender_ZPT_I8_D16
+#endif
+#ifndef FRANK_CARMA
+#undef tsl
+#undef sp
+#endif
+@ 552 0 16
+#ifdef FRANK_CARMA
+    // frank-carma: the "registers", the flags and the scan state as
+    // locals (the globals of x86emu.c and work.tsl), so that they live in
+    // registers and are not reloaded after each byte stored; written back
+    // on return (the callers reload the registers they use)
+    x86_reg eax, ebx, ecx, edx, esi, edi, ebp;
+    struct {
+        uint32_t cf;
+~ssssssss lib/BRender-v1.3.2/x86emu/include/x86emu.h 146
+    } x86_state = { 0, 0 };
+    struct perspective_scan tsl = work.tsl;
+    const tSize_specific_params sp = *sized_params;
+#else
+#define tsl work.tsl
+#define sp (*sized_params)
+#endif
+@ 590 8 8
+    // mov		tsl.u_numerator, edx
+    tsl.u_numerator = edx.v;
+    // mov		tsl.du_numerator, esi
+    tsl.du_numerator = esi.v;
+    // mov		tsl.v_numerator, ebp
+    tsl.v_numerator = ebp.v;
+    // mov		tsl.dv_numerator, edi
+    tsl.dv_numerator = edi.v;
+@ 600 6 6
+    // mov		eax,tsl.source
+    eax.v = tsl.source;
+    // mov		edi,tsl.start
+    edi.ptr_v = tsl.start;
+    // mov		ebp,tsl.zstart
+    ebp.ptr_v = tsl.zstart;
+@ 613 4 4
+    // mov		tsl.i,edx
+    tsl.i = edx.v;
+    // mov		tsl.z,ebx
+    tsl.z = ebx.v;
+@ 619 2 2
+    // mov		tsl.denominator,edx
+    tsl.denominator = edx.v;
+@ 640 2 2
+    // mov		ebx,tsl.z
+    ebx.v = tsl.z;
+@ 655 2 2
+    // mov		ch,byte ptr (tsl.i+2)
+    ecx.h = BYTE2(tsl.i);
+@ 709 3 3
+    eax.v <<= sp.pre;
+    // mov		ecx,tsl._end
+    ecx.ptr_8 = (uint8_t*)tsl.end;
+@ 721 1 1
+        { work.tsl = tsl; return; }
+@ 727 4 4
+    // mov		ecx,tsl.dz
+    ecx.v = tsl.dz;
+    // mov		edx,tsl._di
+    edx.v = tsl.di;
+@ 733 2 2
+    // mov		ecx,tsl.i
+    ecx.v = tsl.i;
+@ 739 8 8
+    // mov		tsl.dest,edi
+    tsl.dest = edi.ptr_v;
+    // mov		tsl.zdest,ebp
+    tsl.zdest = ebp.ptr_v;
+    // mov		tsl.z,ebx
+    tsl.z = ebx.v;
+    // mov		tsl.i,ecx
+    tsl.i = ecx.v;
+@ 759 8 8
+    // mov		edx,tsl.denominator
+    edx.v = tsl.denominator;
+    // mov		ebp,tsl.ddenominator
+    ebp.v = tsl.ddenominator;
+    // mov		ebx,tsl.u_numerator
+    ebx.v = tsl.u_numerator;
+    // mov		edi,tsl.du_numerator
+    edi.v = tsl.du_numerator;
+@ 773 2 2
+    // mov		ecx,tsl.v_numerator
+    ecx.v = tsl.v_numerator;
+@ 789 1 1
+        eax.l -= sp.decu;
+@ 798 2 2
+        // mov		tsl.du_numerator,edi
+        tsl.du_numerator = edi.v;
+@ 812 1 1
+        eax.l += sp.incu;
+@ 822 2 2
+        // mov		tsl.du_numerator,edi
+        tsl.du_numerator = edi.v;
+@ 846 1 1
+            eax.l += sp.incu;
+@ 851 1 1
+            eax.l -= sp.decu;
+@ 877 2 2
+		// mov		tsl.du_numerator,edi
+        tsl.du_numerator = edi.v;
+@ 885 4 4
+    // mov		edi,tsl.dv_numerator
+    edi.v = tsl.dv_numerator;
+    // mov		tsl.u_numerator,ebx
+    tsl.u_numerator = ebx.v;
+@ 893 2 2
+    // mov		tsl.denominator,edx
+    tsl.denominator = edx.v;
+@ 911 1 1
+        eax.h -= sp.decv;
+@ 920 2 2
+        // mov		tsl.dv_numerator,edi
+        tsl.dv_numerator = edi.v;
+@ 934 1 1
+        eax.h += sp.incv;
+@ 944 2 2
+        // mov		tsl.dv_numerator,edi
+        tsl.dv_numerator = edi.v;
+@ 971 1 1
+            eax.h += sp.incv;
+@ 973 1 1
+            eax.h -= sp.decv;
+@ 999 2 2
+		// mov		tsl.dv_numerator,edi
+        tsl.dv_numerator = edi.v;
+@ 1010 3 3
+    eax.v >>= sp.post1;
+    // mov	tsl.v_numerator,ecx
+    tsl.v_numerator = ecx.v;
+@ 1015 3 3
+    eax.v &= sp.post2;
+    // mov		ebp,tsl.zdest
+    ebp.ptr_v = tsl.zdest;
+@ 1019 2 2
+    // mov		edi,tsl.dest
+    edi.ptr_v = tsl.dest;
+@ 1024 0 4
+#ifndef FRANK_CARMA
+#undef tsl
+#undef sp
+#endif
+@ 1048 1 1
+static inline __attribute__((always_inline)) void TrapeziumRender_ZPT_I8_D16(int dirn, tSize_specific_params *sized_params, tFog_enabled fogging, tBlend_enabled blend) {
+@ 2010 0 12
+#ifdef FRANK_CARMA
+// frank-carma: one copy of the trapezium and its scanline loops for
+// each direction, the direction a constant in it (no per-pixel tests)
+static __attribute__((noinline)) void TrapeziumRender_ZPT_I8_D16_F(tSize_specific_params *sized_params) {
+    TrapeziumRender_ZPT_I8_D16(DIR_F, sized_params, eFog_no, eBlend_no);
+}
+static __attribute__((noinline)) void TrapeziumRender_ZPT_I8_D16_B(tSize_specific_params *sized_params) {
+    TrapeziumRender_ZPT_I8_D16(DIR_B, sized_params, eFog_no, eBlend_no);
+}
+#define TrapeziumRender_ZPT_I8_D16(d, p, f, b) ((d) == DIR_F ? TrapeziumRender_ZPT_I8_D16_F(p) : TrapeziumRender_ZPT_I8_D16_B(p))
+#endif
+
+= lib/BRender-v1.3.2/drivers/pentprim/match.c 49e76e1e3c04d3dc17b21e168a2f9e478c08e418e4d67b0b6d0e0a2875480d56 fbea89ec8fa3b0a5a0ac2de72b5caefc05ce5b347859bc2c1214e038fc9466c6
+@ 8 0 6
+#ifdef FRANK_CARMA
+/* frank-carma: the state side builds its prim_work in work_state;
+ * the rasteriser, on core 1, has work (frank_queue.c) */
+#define work work_state
+#include "frank_queue.h"
+#endif
+@ 425 0 12
+#ifdef FRANK_CARMA
+			/* a new snapshot for the queue only when the state changed */
+			if(self->cache.last_block->work->timestamp_prim != self->prim.timestamp) {
+~tttt lib/BRender-v1.3.2/drivers/pentprim/match.c 427
+				FrankPrimWorkChanged();
+			}
+
+			if(self->cache.last_block->work->timestamp_out != self->out.timestamp) {
+~tttt lib/BRender-v1.3.2/drivers/pentprim/match.c 430
+				FrankPrimWorkChanged();
+			}
+#else
+@ 430 0 1
+#endif
+@ 437 0 3
+#ifdef FRANK_CARMA
+			FrankPrimInstall(*rpb);
+#endif
+@ 592 0 35
+#ifdef FRANK_CARMA
+	    /*
+	     * frank-carma: the last matches, by everything the search
+	     * below looks at (it walks a few hundred blocks in flash; the
+	     * cockpit view's mirror makes it run for most models)
+	     */
+	    struct frank_match_key {
+		    br_uint_32 ij, flags, depth, texture, shade, bump, lighting, screendoor, blend, fog, colour, width, height;
+	    } key;
+	    static struct frank_match_entry {
+		    struct frank_match_key key;
+~ttssss lib/BRender-v1.3.2/drivers/pentprim/match.c 381
+	    } match_cache[16];
+	    static int match_next;
+	    memset(&key, 0, sizeof(key));
+	    key.ij = (br_uint_32)i << 8 | (br_uint_32)j;
+	    key.flags = flags;
+	    key.depth = work.depth.type;
+	    key.texture = work.texture.type;
+	    key.shade = work.shade_type;
+	    key.bump = work.bump.type;
+	    key.lighting = work.lighting_type;
+	    key.screendoor = work.screendoor_type;
+	    key.blend = work.blend_type;
+	    key.fog = work.fog_type;
+	    key.colour = input_colour_type;
+	    key.width = work.texture.width_p;
+	    key.height = work.texture.height;
+	    for(b = 0; b < 16; b++)
+		    if(match_cache[b].pb && !memcmp(&match_cache[b].key, &key, sizeof(key)))
+			    break;
+	    if(b < 16) {
+		    pb = match_cache[b].pb;
+	    } else {
+#endif
+@ 654 0 6
+#ifdef FRANK_CARMA
+		    match_cache[match_next].key = key;
+		    match_cache[match_next].pb = pb;
+		    match_next = (match_next + 1) & 15;
+	    }
+#endif
+@ 696 0 4
+#ifdef FRANK_CARMA
+	FrankPrimInstall(*rpb);
+	FrankPrimWorkChanged();
+#endif
+= lib/BRender-v1.3.2/drivers/pentprim/pfpsetup.c 8f15ce140fa706995f8ea0fdcdab5d185449db0e7dda035a708027d75ad50948 5bc3a18b9c8152c609704a64d5ad3df015853d2a4119ced1da058c5838a6d9cc
+@ 92 0 9
+#ifdef FRANK_CARMA
+/* frank-carma: in single precision (frank_setup_float.h) */
+#define FRANK_SETUP_PERSP 1
+#include "frank_setup_float.h"
+#undef FRANK_SETUP_PERSP
+static inline int SETUP_FLOAT(brp_vertex *v0, brp_vertex *v1, brp_vertex *v2) {
+    return frank_setup_float_persp(v0, v1, v2);
+}
+#else
+@ 556 0 1
+#endif
+@ 567 0 4
+#ifdef FRANK_CARMA
+float frank_persp_cutoff = 4.0f;
+#endif
+
+@ 719 0 5
+#ifdef FRANK_CARMA
+    /* frank-carma: the cutoff, 4 as upstream unless "~C cheat N~"
+     * (more: more triangles drawn affine, by the faster span loops) */
+    FMUL(frank_persp_cutoff);
+#else
+@ 720 0 1
+#endif
+= lib/BRender-v1.3.2/drivers/pentprim/plib.c 6ee379723c67f16c5c145e6d51f11875b787841c55c7f22ebc5df7fc943fb583 dde6135fabe0fda8dce4f441897b059f1b8f76bec793cfad6c8ab3f6e582fc38
+@ 8 0 3
+#ifdef FRANK_CARMA
+#include "frank_queue.h"
+#endif
+@ 222 0 6
+#ifdef FRANK_CARMA
+	/* the queued primitives are drawn (frank_queue.c), unless the caller
+	 * waits for them later itself (the race's scene, graphics.c) */
+	if (!frank_defer_flush)
+		FrankPrimDrain();
+#endif
+= lib/BRender-v1.3.2/drivers/pentprim/pstate.c 92fe5a342733c972d3b6d1afb64b1bcb2d48db6ec1b927c3cf8279df94b4dc84 ef43edac1ea1e80b0b999049c3d00e5af94603e295203612f6ee8aa5a803e9c5
+@ 64 0 12
+#ifdef FRANK_CARMA
+	{
+		/* the first one is the renderer's, the one drawn with (the stored
+		 * states' copies follow): in SRAM */
+		extern int gFrank_sram_alloc;
+		static int first = 1;
+		gFrank_sram_alloc = first;
+~tt lib/BRender-v1.3.2/drivers/pentprim/pstate.c 65
+		gFrank_sram_alloc = 0;
+		first = 0;
+	}
+#else
+@ 65 0 1
+#endif
+= lib/BRender-v1.3.2/drivers/pentprim/work.c a320d3bf63910c780054d6c3a687309c4b4d022a54d4777f85932a8f79ba5aea 76e380008912cb47d7cea128a53a4ad86a45c502e954966239496fcaf502c5d3
+@ 17 0 4
+#ifdef FRANK_CARMA
+/* the state side's (match.c), copied to work on core 1 (frank_queue.c) */
+_prim_work BR_ASM_DATA work_state = {0};
+#endif
+= lib/BRender-v1.3.2/drivers/pentprim/zb8p2lit.c ce19d57d9b8d8b347b6ecec7619d40e1aba73294acce7f8417e9bda88d29daa6 5fa98c07fe41f1ba147862699a4be32b0cb5c8627b3911f3d6e269c372579340
+@ 8 0 3
+#ifdef FRANK_CARMA
+#define DRAW_ZTI_I8_D16_POW2 DRAW_ZTI_I8_D16_POW2_x86
+#endif
+@ 9 0 30
+#ifdef FRANK_CARMA
+    // frank-carma: the "registers", the flags and the workspace as
+    // locals (see fti8pizp.c), written back on return; the pointer
+    // arguments point into the workspace, they are moved to the copy
+    x86_reg eax, ebx, ecx, edx, esi, edi, ebp;
+    struct {
+        uint32_t cf;
+~ssssssss lib/BRender-v1.3.2/x86emu/include/x86emu.h 146
+    } x86_state = { 0, 0 };
+    struct workspace_t ws = workspace;
+#define FRANK_WS(p) ((__typeof__(p))((char *)&ws + ((char *)(p) - (char *)&workspace)))
+    minorX = FRANK_WS(minorX);
+    d_minorX = FRANK_WS(d_minorX);
+    halfCount = FRANK_WS(halfCount);
+#undef FRANK_WS
+    void *const w_texture = work.texture.base;
+    void *const w_shade = work.shade_table;
+    void *const w_depth = work.depth.base;
+    void *const w_colour = work.colour.base;
+    const int32_t w_depth_stride = work.depth.stride_b;
+    const int32_t w_colour_stride = work.colour.stride_b;
+#else
+#define ws workspace
+#define w_texture work.texture.base
+#define w_shade work.shade_table
+#define w_depth work.depth.base
+#define w_colour work.colour.base
+#define w_depth_stride work.depth.stride_b
+#define w_colour_stride work.colour.stride_b
+#endif
+@ 14 1 1
+    // mov edx,ws.&half&Count
+@ 16 2 2
+    // mov ebx,ws.s_z
+    ebx.v = ws.s_z;
+@ 21 1 1
+        goto frank_out;
+@ 23 1 1
+    // mov edx,ws.minorX
+@ 25 16 16
+    // mov esi,ws.s_i
+    esi.v = ws.s_i;
+    // mov ecx,ws.xm
+    ecx.v = ws.xm;
+    // mov eax,ws.s_u
+    eax.v = ws.s_u;
+    // mov ws.c_i,esi
+    ws.c_i = esi.v;
+    // mov edi,ws.s_v
+    edi.v = ws.s_v;
+    // mov ws.c_u,eax
+    ws.c_u = eax.v;
+    // mov ws.c_v,edi
+    ws.c_v = edi.v;
+    // mov ebp,ws.depthAddress
+    ebp.v = ws.depthAddress;
+@ 44 2 2
+    // mov esi,ws.scanAddress
+    esi.v = ws.scanAddress;
+@ 52 2 2
+    // mov ws.scratch0,esi
+    ws.scratch0 = esi.v;
+@ 60 4 4
+    // mov ws.scratch1,ebp
+    ws.scratch1 = ebp.v;
+    // mov edi,ws.s_v
+    edi.v = ws.s_v;
+@ 68 2 2
+    // mov ebp,ws.scratch1
+    ebp.v = ws.scratch1;
+@ 74 1 1
+    // mov esi,w_texture
+@ 79 1 1
+    edx.v = DEPTH_READ16(w_depth, ebp.v, ecx.v); //grab both bytes at once
+@ 84 1 1
+    // mov edi,w_shade
+@ 89 3 3
+    eax.l = ((uint8_t *)w_texture)[esi.v + eax.v];
+    // mov ah,byte ptr[ws.c_i+2]
+    eax.h = BYTE2(ws.c_i);
+@ 98 2 2
+    // mov esi,ws.scratch0
+    esi.v = ws.scratch0;
+@ 101 1 1
+    eax.l = ((uint8_t *)w_shade)[edi.v + eax.v]; // get lit pixel
+@ 107 1 1
+    DEPTH_WRITE16(w_depth, ebp.v, ecx.v, ebx.short_low);
+@ 109 1 1
+    ((uint8_t *)w_colour)[esi.v + ecx.v] = eax.l;
+@ 112 4 4
+    // mov eax,ws.c_i
+    eax.v = ws.c_i;
+    // mov ebp,ws.d_z_x
+    ebp.v = ws.d_z_x;
+@ 118 2 2
+    // mov esi,ws.d_i_x
+    esi.v = ws.d_i_x;
+@ 122 2 2
+    // mov edi,ws.c_v
+    edi.v = ws.c_v;
+@ 126 2 2
+    // mov ebp,ws.d_v_x
+    ebp.v = ws.d_v_x;
+@ 130 6 6
+    // mov ws.c_i,eax
+    ws.c_i = eax.v;
+    // mov eax,ws.c_u
+    eax.v = ws.c_u;
+    // mov ebp,ws.d_u_x
+    ebp.v = ws.d_u_x;
+@ 138 4 4
+    // mov ws.c_v,edi
+    ws.c_v = edi.v;
+    // mov ws.c_u,eax
+    ws.c_u = eax.v;
+@ 151 4 4
+    // mov ebp,ws.xm_f
+    ebp.v = ws.xm_f;
+    // mov edi,ws.d_xm_f
+    edi.v = ws.d_xm_f;
+@ 157 2 2
+    // mov edi,ws.s_i
+    edi.v = ws.s_i;
+@ 161 10 10
+    // mov ws.xm_f,ebp
+    ws.xm_f = ebp.v;
+    // mov ebx,ws.s_z
+    ebx.v = ws.s_z;
+    // mov ebp,ws.depthAddress
+    ebp.v = ws.depthAddress;
+    // mov esi,[ws.d_i_y_0+edx*8]
+    esi.v = ((uint32_t *)&ws.d_i_y_0)[2 * edx.int_val];
+    // mov eax,ws.s_u
+    eax.v = ws.s_u;
+@ 173 4 4
+    // mov ecx,[ws.d_z_y_0+edx*8]
+    ecx.v = ((uint32_t *)&ws.d_z_y_0)[2 * edx.int_val];
+    // mov ws.c_i,edi
+    ws.c_i = edi.v;
+@ 179 8 8
+    // mov ws.s_i,edi
+    ws.s_i = edi.v;
+    // mov ws.s_z,ebx
+    ws.s_z = ebx.v;
+    // mov ecx,[ws.d_u_y_0+edx*8]
+    ecx.v = ((uint32_t *)&ws.d_u_y_0)[2 * edx.int_val];
+    // mov edi,ws.s_v
+    edi.v = ws.s_v;
+@ 189 4 4
+    // mov esi,[ws.d_v_y_0+edx*8]
+    esi.v = ((uint32_t *)&ws.d_v_y_0)[2 * edx.int_val];
+    // mov ws.s_u,eax
+    ws.s_u = eax.v;
+@ 195 8 8
+    // mov ws.c_u,eax
+    ws.c_u = eax.v;
+    // mov ws.c_v,edi
+    ws.c_v = edi.v;
+    // mov ws.s_v,edi
+    ws.s_v = edi.v;
+    // mov ecx,w_depth_stride
+    ecx.v = w_depth_stride;
+@ 205 6 6
+    // mov edi,ws.scanAddress
+    edi.v = ws.scanAddress;
+    // mov ws.depthAddress,ebp
+    ws.depthAddress = ebp.v;
+    // mov esi,w_colour_stride
+    esi.v = w_colour_stride;
+@ 213 1 1
+    // mov edx,ws.minorX
+@ 215 3 3
+    // mov ws.scanAddress,edi
+    ws.scanAddress = edi.v;
+    // mov ecx,ws.d_&minorX
+@ 221 5 5
+    // mov ecx,ws.xm
+    ecx.v = ws.xm;
+    // mov esi,ws.d_xm
+    esi.v = ws.d_xm;
+    // mov ws.minorX,edx
+@ 229 1 1
+    // mov esi,ws.&half&Count
+@ 233 3 3
+    // mov ws.xm,ecx
+    ws.xm = ecx.v;
+    // mov ws.&half&Count,esi
+@ 241 0 13
+frank_out:
+#ifdef FRANK_CARMA
+    workspace = ws;
+#else
+#undef ws
+#undef w_texture
+#undef w_shade
+#undef w_depth
+#undef w_colour
+#undef w_depth_stride
+#undef w_colour_stride
+#endif
+    ;
+@ 242 0 20
+#ifdef FRANK_CARMA
+#undef DRAW_ZTI_I8_D16_POW2
+/* frank-carma: the span loops in plain C (frank_draw_pow2.h) */
+#include "frank_draw_pow2.h"
+
+static __attribute__((noinline)) void DRAW_ZTI_I8_D16_POW2_F(uint32_t *minorX, uint32_t *d_minorX, int32_t *halfCount, int pow2) {
+    FRANK_DRAW_POW2(minorX, d_minorX, DIR_F, halfCount, pow2, 1);
+}
+
+static __attribute__((noinline)) void DRAW_ZTI_I8_D16_POW2_B(uint32_t *minorX, uint32_t *d_minorX, int32_t *halfCount, int pow2) {
+    FRANK_DRAW_POW2(minorX, d_minorX, DIR_B, halfCount, pow2, 1);
+}
+
+~ lib/BRender-v1.3.2/drivers/pentprim/zb8p2lit.c 9
+    if (direction == DRAW_LR)
+        DRAW_ZTI_I8_D16_POW2_F(minorX, d_minorX, halfCount, pow2);
+    else
+        DRAW_ZTI_I8_D16_POW2_B(minorX, d_minorX, halfCount, pow2);
+}
+#endif
+= lib/BRender-v1.3.2/drivers/pentprim/zb8p2unl.c 072129db1fa83181b324b97b19458c9db24ca6cd96c947c2d5cccb814e2ee1e2 332a4700c501ca9e61602821b69ff893bff2a1fc32f207e2dcf2f45a5c7364d1
+@ 21 0 3
+#ifdef FRANK_CARMA
+#define DRAW_ZT_I8_D16_POW2 DRAW_ZT_I8_D16_POW2_x86
+#endif
+@ 22 0 30
+#ifdef FRANK_CARMA
+    // frank-carma: the "registers", the flags and the workspace as
+    // locals (see fti8pizp.c), written back on return; the pointer
+    // arguments point into the workspace, they are moved to the copy
+    x86_reg eax, ebx, ecx, edx, esi, edi, ebp;
+    struct {
+        uint32_t cf;
+~ssssssss lib/BRender-v1.3.2/x86emu/include/x86emu.h 146
+    } x86_state = { 0, 0 };
+    struct workspace_t ws = workspace;
+#define FRANK_WS(p) ((__typeof__(p))((char *)&ws + ((char *)(p) - (char *)&workspace)))
+    minorX = FRANK_WS(minorX);
+    d_minorX = FRANK_WS(d_minorX);
+    halfCount = FRANK_WS(halfCount);
+#undef FRANK_WS
+    void *const w_texture = work.texture.base;
+    void *const w_shade = work.shade_table;
+    void *const w_depth = work.depth.base;
+    void *const w_colour = work.colour.base;
+    const int32_t w_depth_stride = work.depth.stride_b;
+    const int32_t w_colour_stride = work.colour.stride_b;
+#else
+#define ws workspace
+#define w_texture work.texture.base
+#define w_shade work.shade_table
+#define w_depth work.depth.base
+#define w_colour work.colour.base
+#define w_depth_stride work.depth.stride_b
+#define w_colour_stride work.colour.stride_b
+#endif
+@ 27 1 1
+// 	mov ebp,ws.&half&Count
+@ 29 2 2
+// 	mov edx,ws.s_z
+	edx.v = ws.s_z;
+@ 35 1 1
+		goto frank_out;
+@ 38 1 1
+// 	mov ebx,ws.minorX
+@ 40 2 2
+// 	mov eax,ws.s_u
+	eax.v = ws.s_u;
+@ 43 4 4
+// 	mov ecx,ws.xm
+	ecx.v = ws.xm;
+// 	mov esi,ws.s_v
+	esi.v = ws.s_v;
+@ 48 4 4
+// 	mov ws.c_u,eax
+	ws.c_u = eax.v;
+// 	mov ws.c_v,esi
+	ws.c_v = esi.v;
+@ 53 2 2
+// 	mov edi,ws.scanAddress
+	edi.v = ws.scanAddress;
+@ 59 2 2
+// 	mov ebp,ws.depthAddress
+	ebp.v = ws.depthAddress;
+@ 82 1 1
+	ebx.v = DEPTH_READ16(w_depth, ebp.v, ecx.v);
+@ 95 1 1
+// 	mov esi,w_texture
+@ 106 1 1
+	eax.v = ((uint8_t *)w_texture)[esi.v + eax.v];
+@ 116 1 1
+	DEPTH_WRITE16(w_depth, ebp.v, ecx.v, edx.short_low);
+@ 118 1 1
+	((uint8_t *)w_colour)[edi.v + ecx.v] = eax.l;
+@ 121 2 2
+// 	mov ebx,ws.d_z_x
+	ebx.v = ws.d_z_x;
+@ 126 2 2
+// 	mov esi,ws.c_v
+	esi.v = ws.c_v;
+@ 131 2 2
+// 	mov ebx,ws.d_v_x
+	ebx.v = ws.d_v_x;
+@ 136 2 2
+// 	mov eax,ws.c_u
+	eax.v = ws.c_u;
+@ 139 4 4
+// 	mov ws.c_v,esi
+	ws.c_v = esi.v;
+// 	mov ebx,ws.d_u_x
+	ebx.v = ws.d_u_x;
+@ 149 2 2
+// 	mov ws.c_u,eax
+	ws.c_u = eax.v;
+@ 157 4 4
+// 	mov ebp,ws.xm_f
+	ebp.v = ws.xm_f;
+// 	mov edi,ws.d_xm_f
+	edi.v = ws.d_xm_f;
+@ 165 2 2
+// 	mov eax,ws.s_u
+	eax.v = ws.s_u;
+@ 170 2 2
+// 	mov ws.xm_f,ebp
+	ws.xm_f = ebp.v;
+@ 173 4 4
+// 	mov ebp,ws.depthAddress
+	ebp.v = ws.depthAddress;
+// 	mov ecx,w_depth_stride
+	ecx.v = w_depth_stride;
+@ 180 2 2
+// 	mov ecx,[ws.d_u_y_0+edx*8]
+	ecx.v = ((uint32_t *)&ws.d_u_y_0)[2 * edx.int_val];
+@ 183 4 4
+// 	mov ws.depthAddress,ebp
+	ws.depthAddress = ebp.v;
+// 	mov esi,ws.s_v
+	esi.v = ws.s_v;
+@ 190 2 2
+// 	mov ebx,[ws.d_v_y_0+edx*8]
+	ebx.v = ((uint32_t *)&ws.d_v_y_0)[2 * edx.int_val];
+@ 193 2 2
+// 	mov ws.s_u,eax
+	ws.s_u = eax.v;
+@ 198 4 4
+// 	mov ws.c_u,eax
+	ws.c_u = eax.v;
+// 	mov ws.c_v,esi
+	ws.c_v = esi.v;
+@ 203 4 4
+// 	mov ebp,ws.s_z
+	ebp.v = ws.s_z;
+// 	mov edx,[ws.d_z_y_0+edx*8]
+	edx.v = ((uint32_t *)&ws.d_z_y_0)[2 * edx.int_val];
+@ 208 2 2
+// 	mov ws.s_v,esi
+	ws.s_v = esi.v;
+@ 213 4 4
+// 	mov ws.s_z,edx
+	ws.s_z = edx.v;
+// 	mov edi,ws.scanAddress
+	edi.v = ws.scanAddress;
+@ 218 3 3
+// 	mov ebx,w_colour_stride
+	ebx.v = w_colour_stride;
+// 	mov ecx,ws.d_&minorX
+@ 225 1 1
+// 	mov ebx,ws.minorX
+@ 228 2 2
+// 	mov ws.scanAddress,edi
+	ws.scanAddress = edi.v;
+@ 233 1 1
+// 	mov ws.minorX,ebx
+@ 235 2 2
+// 	mov ecx,ws.xm
+	ecx.v = ws.xm;
+@ 238 2 2
+// 	mov ebp,ws.d_xm
+	ebp.v = ws.d_xm;
+@ 244 1 1
+// 	mov ebp,ws.&half&Count
+@ 249 2 2
+// 	mov ws.xm,ecx
+	ws.xm = ecx.v;
+@ 252 1 1
+// 	mov ws.&half&Count,ebp
+@ 258 0 13
+frank_out:
+#ifdef FRANK_CARMA
+    workspace = ws;
+#else
+#undef ws
+#undef w_texture
+#undef w_shade
+#undef w_depth
+#undef w_colour
+#undef w_depth_stride
+#undef w_colour_stride
+#endif
+    ;
+@ 259 0 20
+#ifdef FRANK_CARMA
+#undef DRAW_ZT_I8_D16_POW2
+/* frank-carma: the span loops in plain C (frank_draw_pow2.h) */
+#include "frank_draw_pow2.h"
+
+static __attribute__((noinline)) void DRAW_ZT_I8_D16_POW2_F(uint32_t *minorX, uint32_t *d_minorX, int32_t *halfCount, int pow2) {
+    FRANK_DRAW_POW2(minorX, d_minorX, DIR_F, halfCount, pow2, 0);
+}
+
+static __attribute__((noinline)) void DRAW_ZT_I8_D16_POW2_B(uint32_t *minorX, uint32_t *d_minorX, int32_t *halfCount, int pow2) {
+    FRANK_DRAW_POW2(minorX, d_minorX, DIR_B, halfCount, pow2, 0);
+}
+
+~ lib/BRender-v1.3.2/drivers/pentprim/zb8p2unl.c 22
+    if (direction == DRAW_LR)
+        DRAW_ZT_I8_D16_POW2_F(minorX, d_minorX, halfCount, pow2);
+    else
+        DRAW_ZT_I8_D16_POW2_B(minorX, d_minorX, halfCount, pow2);
+}
+#endif
+= lib/BRender-v1.3.2/drivers/softrend/renderer.c 0f47071462ce892aca868742062352e0c74748cc9241e48699d8a461c5b28901 30ab9bb69258891f761e8474b664dca6ef1b98f778e3e764a4902572870de431
+@ 165 0 15
+#ifdef FRANK_CARMA
+	{
+		/* the renderer and its current state, read for every vertex and
+		 * written by every state change, in SRAM; the state stack in PSRAM */
+		extern int gFrank_sram_alloc;
+		gFrank_sram_alloc = 1;
+~tt lib/BRender-v1.3.2/drivers/softrend/renderer.c 166
+		gFrank_sram_alloc = 0;
+~tt lib/BRender-v1.3.2/drivers/softrend/renderer.c 168
+~ttt lib/BRender-v1.3.2/drivers/softrend/renderer.c 169
+		self->state_stack = BrResAllocate(self, sizeof(struct state_all) * MAX_STATE_STACK, BR_MEMORY_OBJECT_DATA);
+		if(self->state_stack == NULL)
+~ttt lib/BRender-v1.3.2/drivers/softrend/renderer.c 169
+	}
+#else
+@ 169 0 1
+#endif
+= lib/BRender-v1.3.2/drivers/softrend/renderer.h 7939582bf2914cc60cc05b92088f48b88de544075c14486b18a1040e8b0263b8 08b8272240f369b48faeca45d0f400a5225b93ec125180d041a6da0a976c607e
+@ 62 0 5
+#ifdef FRANK_CARMA
+	/* frank-carma: the stack (32 x 6 KB) in a block of its own, in
+	 * PSRAM; the renderer with its current state in SRAM (renderer.c) */
+	struct state_all *state_stack;
+#else
+@ 63 0 1
+#endif
+= src/DETHRACE/common/controls.c 060b5a4b13f4b8fdf113fc857f50c19f73f7bdfcc34f2a9a03cf5e69a7de9def 67c18d3e83a883ea9ad424ffc90f0a098094a706604d6edecb29e6e6338905e3
+@ 797 1 1
+    if (gAusterity_cockpit) {
+@ 838 1 1
+    if (gAusterity_cockpit) {
+@ 1097 1 1
+        if (gAusterity_cockpit && !gProgram_state.cockpit_on) {
+= src/DETHRACE/common/depth.c 2feda820c05bbb4e27e61165fe38883adf60c41068652ca7d597bfff72c5e388 d7c0fa44b0153b9afc6d71af6fae4ca012d43c87986e9b9ae6902cdcad7160a8
+@ 0 0 1
+~ lib/BRender-v1.3.2/core/inc/compiler.h 35
+@ 492 0 36
+#ifdef FRANK_CARMA
+// frank-carma: the fog is drawn into the scene, between the opaque and
+// the transparent models: the primitives before it are drawn on core 1
+// (pentprim/frank_queue.c), so it goes there too, in order; its rows are
+// shared with core 0 when core 0 waits (first row, step: 0 1 all of them,
+// 0 2 the even ones, 1 2 the odd ones)
+extern int FrankPrimJobRows(void* fn, uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5);
+
+void DoDepthByShadeTable_Rows(br_pixelmap* pRender_buffer, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table, int pShade_table_power, int pStart, int pEnd, int pFirst, int pStep) {
+    const tU16 depth_start = (tU16)(0x10000 - (1 << pStart));
+    const tU16 too_near = (tU16)(0x10000 - depth_start);
+    const tU8* const shade = pShade_table->pixels;
+    const int shift = pShade_table_power + 8 - pStart - pEnd;
+    tU8* const render = (tU8*)pRender_buffer->pixels + pRender_buffer->base_x + pRender_buffer->base_y * pRender_buffer->row_bytes;
+    const tU16* const depth = pDepth_buffer->pixels;
+    const int width = pRender_buffer->width;
+    const int depth_row = pDepth_buffer->row_bytes / 2;
+    int y;
+    int x;
+
+    for (y = pFirst; y < pRender_buffer->height; y += pStep) {
+        tU8* r = render + y * pRender_buffer->row_bytes;
+        const tU16* d = depth + y * depth_row;
+        for (x = 0; x < width; x++) {
+            tU16 z = d[x];
+            if (z != 0xFFFF) {
+                tU16 v = (tU16)(z - depth_start);
+                if (v < too_near) {
+                    int row = shift > 0 ? (v << shift) : shift < 0 ? (v >> -shift) : v;
+                    r[x] = shade[r[x] + (row & 0xFF00)];
+                }
+            }
+        }
+    }
+}
+
+@ 493 0 12
+    if (!FrankPrimJobRows((void*)DoDepthByShadeTable_Rows, (uintptr_t)pRender_buffer, (uintptr_t)pDepth_buffer, (uintptr_t)pShade_table,
+            (uintptr_t)pShade_table_power, (uintptr_t)pStart, (uintptr_t)pEnd)) {
+        DoDepthByShadeTable_Rows(pRender_buffer, pDepth_buffer, pShade_table, pShade_table_power, pStart, pEnd, 0, 1);
+    }
+}
+
+static void DoDepthByShadeTable_Now(br_pixelmap* pRender_buffer, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table, int pShade_table_power, int pStart, int pEnd);
+
+static void DoDepthByShadeTable_Now(br_pixelmap* pRender_buffer, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table, int pShade_table_power, int pStart, int pEnd) {
+#else
+~ src/DETHRACE/common/depth.c 493
+#endif
+= src/DETHRACE/common/drmem.c b53b434ab85785776d96393efd8e96b3338340fec75d64134640bd66f47d930f d559cf2f96413836caf3e0532ed7af82f2869262347babff44e71dcd10085eb6
+@ 4 0 1
+~ lib/BRender-v1.3.2/core/fmt/loadscr.c 547
+@ 307 0 81
+#ifdef FRANK_CARMA
+    FrankMemDump(pTitle);
+#endif
+}
+
+#ifdef FRANK_CARMA
+// frank-carma: the live bytes of each memory type, for the 8 MB of
+// PSRAM ("~C memtypes~", and at an out-of-memory error). Each block has a
+// header with its type and size.
+~ lib/BRender-v1.3.2/core/fmt/loadbmp.c 48
+    br_uint_32 magic;
+    br_uint_32 size_type; // size << 8 | type
+} tFrank_mem_header;
+
+#define FRANK_MEM_MAGIC 0x4D454D44u
+#define FRANK_MEM_TYPES 256
+
+static br_uint_32 gFrank_mem_bytes[FRANK_MEM_TYPES];
+static br_uint_32 gFrank_mem_blocks[FRANK_MEM_TYPES];
+static br_uint_32 gFrank_mem_peak;
+static br_uint_32 gFrank_mem_total;
+
+// set around an allocation that should be in SRAM (BRender's renderer and
+// its primitive state: softrend/renderer.c, pentprim/pstate.c); PSRAM when
+// the SRAM heap is full
+int gFrank_sram_alloc;
+extern void* cg_sram_malloc(size_t n);
+
+static void* FrankMemAllocate(br_size_t size, br_uint_8 type) {
+    tFrank_mem_header* h = NULL;
+    if (gFrank_sram_alloc) {
+        h = cg_sram_malloc(sizeof(tFrank_mem_header) + size);
+    }
+~ssss src/DETHRACE/common/loading.c 1956
+        h = malloc(sizeof(tFrank_mem_header) + size);
+    }
+~ssss src/DETHRACE/common/loading.c 1956
+~ssssssss src/DETHRACE/common/drmem.c 318
+    }
+    h->magic = FRANK_MEM_MAGIC;
+    h->size_type = (br_uint_32)size << 8 | type;
+    gFrank_mem_bytes[type] += size;
+    gFrank_mem_blocks[type]++;
+    gFrank_mem_total += size;
+    if (gFrank_mem_total > gFrank_mem_peak) {
+        gFrank_mem_peak = gFrank_mem_total;
+    }
+    return h + 1;
+}
+
+static void FrankMemFree(void* mem) {
+    tFrank_mem_header* h;
+~ssss lib/BRender-v1.3.2/core/fmt/load3ds.h 486
+
+    if (mem == NULL) {
+        return;
+    }
+    h = (tFrank_mem_header*)mem - 1;
+    if (h->magic != FRANK_MEM_MAGIC) {
+        printf("DRStdlibFree: not ours %p\n", mem);
+        return;
+    }
+    type = h->size_type & 0xff;
+    gFrank_mem_bytes[type] -= h->size_type >> 8;
+    gFrank_mem_blocks[type]--;
+    gFrank_mem_total -= h->size_type >> 8;
+    h->magic = 0;
+    free(h);
+}
+
+void FrankMemDump(const char* title) {
+    int i;
+
+    printf("memory by type (%s): %lu KB live, %lu KB peak\n", title ? title : "", (unsigned long)(gFrank_mem_total / 1024),
+        (unsigned long)(gFrank_mem_peak / 1024));
+    for (i = 0; i < FRANK_MEM_TYPES; i++) {
+        if (gFrank_mem_bytes[i] >= 16 * 1024) {
+            printf("  %6lu KB %5lu  %s\n", (unsigned long)(gFrank_mem_bytes[i] / 1024), (unsigned long)gFrank_mem_blocks[i],
+                i < (int)BR_ASIZE(gMem_names) && gMem_names[i] ? gMem_names[i] : "?");
+        }
+    }
+@ 308 0 1
+#endif
+@ 319 0 3
+#ifdef FRANK_CARMA
+        p = FrankMemAllocate(size, type);
+#else
+@ 320 0 1
+#endif
+@ 339 0 3
+#ifdef FRANK_CARMA
+    FrankMemFree(mem);
+#else
+@ 340 0 1
+#endif
+= src/DETHRACE/common/globvars.h 2af2c6194de2d09c6c1ab96600198bacd2b52fb44d0107e9d5e49233b74b0f9f e8e2b439826f66b1003f0dbeface5fc19c001377b70c8838423c94d34ab72ed8
+@ 17 0 9
+#ifdef FRANK_CARMA
+// frank-carma: the low-memory mode (-lomem) without its cockpit part:
+// the cockpit view and looking left and right work (the cockpit images are
+// ~150 KB; the full detail does not fit the PSRAM, crushable cars and the
+// full sound bank are what take it)
+#define gAusterity_cockpit 0
+#else
+#define gAusterity_cockpit gAusterity_mode
+#endif
+= src/DETHRACE/common/graphics.c e8847e7902ec81ff00880ce02f16c061738bf937d8104221d5ebac03cfd3b6e0 a02dad4a6645ac367ec8a58beb12eaa3019f3453dd16d2ec32b1ecbf97dda605
+@ 0 0 1
+~ lib/BRender-v1.3.2/core/inc/compiler.h 35
+@ 1 0 25
+#ifdef FRANK_CARMA
+#include "cg_platform.h"
+extern void FrankPrimDrain(void);
+// core 0's time in the phases of a race frame ("fps" line): 0 before the
+// scene, 1 the scene, 2 after it to the swap, 3 the game between frames
+uint32_t gFrank_phase_us[4];
+static uint32_t gFrank_phase_t0;
+static int gFrank_phase;
+void FrankPhase(int pNext) {
+    uint32_t now = cg_time_us();
+    if (gFrank_phase_t0 != 0) {
+        gFrank_phase_us[gFrank_phase] += now - gFrank_phase_t0;
+    }
+    gFrank_phase_t0 = now;
+    gFrank_phase = pNext;
+}
+extern void FrankPrimDrainFrame(void);
+extern int FrankPrimJobRows(void* fn, uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5);
+void FrankDepthFillRows(br_pixelmap* pDepth, int pWidth, int pHeight, int a3, int a4, int a5, int pFirst, int pStep);
+int gFrank_queue_clear = 1; // "qclear": the z-buffer cleared on the drawing cores
+// the race loop's next frame, run while core 1 finishes the scene (mainloop.c)
+void (*gFrank_frame_overlap)(void);
+int gFrank_overlap = 1; // "overlap": switch it off
+extern volatile int frank_defer_flush;
+#endif
+@ 822 0 8
+#ifdef FRANK_CARMA
+    // the z-buffer in SRAM (src/rp2350/cg_video.c), not in PSRAM
+    if (gDepth_buffer->row_bytes == gDepth_buffer->width * 2 && gDepth_buffer->height <= 200) {
+        void* pixels = gDepth_buffer->pixels;
+        gDepth_buffer->pixels = cg_game_depth_buffer();
+~ssssssss lib/BRender-v1.3.2/core/pixelmap/pmmem.c 276
+    }
+#endif
+@ 1918 0 6
+#ifdef FRANK_CARMA
+    // the last frame is on screen (platforms/frank.c, pentprim/frank_queue.c)
+    // before the back buffer is drawn into again
+    FrankPrimDrainFrame();
+    FrankPhase(0);
+#endif
+@ 2017 0 7
+#ifdef FRANK_CARMA
+    // the z-buffer cleared on the drawing cores, in order with the scene's
+    // primitives: core 0 goes on to the geometry meanwhile
+    if (!gFrank_queue_clear || !FrankPrimJobRows((void*)FrankDepthFillRows, (uintptr_t)gDepth_buffer, gRender_screen->width, gRender_screen->height, 0, 0, 0)) {
+~ssssssss src/DETHRACE/common/graphics.c 2018
+    }
+#else
+@ 2018 0 1
+#endif
+@ 2081 0 3
+#ifdef FRANK_CARMA
+        FrankPhase(1);
+#endif
+@ 2093 0 3
+        // frank-carma: smoke, sparks and rays draw into the buffers
+        // themselves; they wait for the queue where they do (DrawLine2D,
+        // SmokeCircle)
+@ 2096 0 4
+#ifdef FRANK_CARMA
+        // the scene's end does not wait for the drawing: see below
+        frank_defer_flush = !gMap_mode;
+#endif
+@ 2097 0 4
+#ifdef FRANK_CARMA
+        frank_defer_flush = 0;
+        FrankPhase(2);
+#endif
+@ 2103 0 12
+#ifdef FRANK_CARMA
+    // while core 1 draws the scene, the game's next frame (mainloop.c);
+    // then the mirror and the heads-up display, on the finished picture
+    if (gFrank_frame_overlap != NULL && gFrank_overlap && !gMap_mode) {
+        void (*next_frame)(void) = gFrank_frame_overlap;
+        gFrank_frame_overlap = NULL;
+        FrankPhase(3);
+        next_frame();
+        FrankPhase(2);
+    }
+    FrankPrimDrain();
+#endif
+@ 2165 0 4
+#ifdef FRANK_CARMA
+        // it draws into the buffers itself: the queued primitives first
+        FrankPrimDrain();
+#endif
+@ 2166 0 4
+#ifdef FRANK_CARMA
+        // it draws into the buffers itself: the queued primitives first
+        FrankPrimDrain();
+#endif
+@ 3661 0 24
+
+#ifdef FRANK_CARMA
+// the rows first, first + step... of the top left pWidth x pHeight of a
+// 16-bit depth buffer, to 0xFFFF (a queue job: pentprim/frank_queue.c)
+void FrankDepthFillRows(br_pixelmap* pDepth, int pWidth, int pHeight, int a3, int a4, int a5, int pFirst, int pStep) {
+    int y;
+    for (y = pFirst; y < pHeight; y += pStep) {
+        uint32_t* p = (uint32_t*)((tU8*)pDepth->pixels + y * pDepth->row_bytes);
+        int n = pWidth / 2;
+        int i;
+        for (i = 0; i < n; i++) {
+            p[i] = 0xFFFFFFFFu;
+        }
+        if (pWidth & 1) {
+            ((tU16*)p)[pWidth - 1] = 0xFFFF;
+        }
+    }
+}
+
+// for the harness (platforms/frank.c): racing, frames drawn by RenderAFrame
+int FrankGameRacing(void) {
+    return gProgram_state.racing;
+}
+#endif
+= src/DETHRACE/common/loading.c cfe17375934eafc179298681bb26270c9e9a70ee71a2f6b39c94c8c26332b4bd 671eb678cc181847135bbbe0fd4b415b9753720b5d00551442f20f047a22984f
+@ 701 0 44
+#ifdef FRANK_CARMA
+// frank-carma: "-halftex" (the default on the board, allsys.c): the
+// big square textures (256x256: the road, the ground, the cars' bodies) at
+// 128x128, one texel in four. The rasteriser reads a quarter of the memory
+// for them, through the 16 KB XIP cache, and they take a quarter of the
+// PSRAM; the texture coordinates scale with the map's size (match.c).
+int gFrank_halve_textures;
+
+void FrankHalveTextures(br_pixelmap** pMaps, int pCount);
+void FrankHalveTextures(br_pixelmap** pMaps, int pCount) {
+    int i;
+    int x;
+    int y;
+~ssss src/DETHRACE/common/loading.c 561
+    tU8* src;
+    tU8* dst;
+
+    if (!gFrank_halve_textures) {
+        return;
+    }
+~ssss src/DETHRACE/common/loading.c 3055
+        pm = pMaps[i];
+        if (pm == NULL || pm->type != BR_PMT_INDEX_8 || pm->width != 256 || pm->height != 256 || pm->row_bytes != 256) {
+            continue;
+        }
+~ssssssss lib/BRender-v1.3.2/tools/texconv/texconv.c 1394
+        dst = BrResAllocate(pm, 128 * 128, BR_MEMORY_PIXELS);
+~ssssssss lib/miniaudio/include/miniaudio/miniaudio.h 12840
+            continue;
+        }
+        for (y = 0; y < 128; y++) {
+            for (x = 0; x < 128; x++) {
+                dst[y * 128 + x] = src[(2 * y) * 256 + 2 * x];
+            }
+        }
+        pm->pixels = dst;
+        pm->width = 128;
+        pm->height = 128;
+        pm->row_bytes = 128;
+        BrResFree(src);
+    }
+}
+#endif
+
+@ 709 0 3
+#ifdef FRANK_CARMA
+    FrankHalveTextures(pixelmap_array, number_of_pixelmaps);
+#endif
+@ 1997 1 1
+            if (!gAusterity_cockpit) {
+@ 2026 1 1
+        if (gAusterity_cockpit) {
+@ 2033 1 1
+        if (gAusterity_cockpit) {
+@ 2040 1 1
+        if (gAusterity_cockpit) {
+@ 2062 1 1
+            if (!gAusterity_cockpit) {
+= src/DETHRACE/common/mainloop.c f9d1c7264359e98bc35723dc0f7f7d1b14cb866d2975b523c8e0de633b6d62d5 f1f2f1c2230d1c3688ee4bfa2f938399fd2b3bce2596a3346d92d49494399d52
+@ 561 0 91
+#ifdef FRANK_CARMA
+// frank-carma: the game's part of a race frame (to the render), as
+// a function, so that it can run early: while core 1 still draws the scene
+// before, from RenderAFrame (gFrank_frame_overlap), the game moves on to
+// the next frame, and only the heads-up display waits for the drawing.
+// Returns non-zero to leave the race loop.
+extern void (*gFrank_frame_overlap)(void);
+static tU32 gFrank_frame_start_time;
+static int gFrank_frame_ahead; // 1: the next frame's part has run; 2: and it left
+static int MainGameLoopFrame(void) {
+~ssss src/DETHRACE/common/mainloop.c 567
+    static tU32 camera_period;
+~ssssssss src/DETHRACE/common/mainloop.c 607
+~ssssssss src/DETHRACE/common/mainloop.c 608
+~ssssssss src/DETHRACE/common/mainloop.c 609
+~ssssssss src/DETHRACE/common/mainloop.c 610
+~ssssssss src/DETHRACE/common/mainloop.c 611
+            return 1;
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 445
+~ssssssssssss src/DETHRACE/common/mainloop.c 615
+~ssssssssssssssss src/DETHRACE/common/mainloop.c 616
+~ssssssssssssssss src/DETHRACE/common/mainloop.c 617
+~ssssssssssssssssssss src/DETHRACE/common/mainloop.c 618
+                }
+            }
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 622
+~ssssssss src/DETHRACE/common/mainloop.c 623
+~ssssssss src/DETHRACE/common/mainloop.c 624
+~ssssssss src/DETHRACE/common/mainloop.c 625
+~ssssssss src/DETHRACE/common/mainloop.c 626
+~ssssssss src/DETHRACE/common/mainloop.c 627
+~ssssssssssss src/DETHRACE/common/mainloop.c 628
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 630
+~ssssssss src/DETHRACE/common/mainloop.c 631
+~ssssssss src/DETHRACE/common/mainloop.c 627
+~ssssssssssss src/DETHRACE/common/mainloop.c 633
+~ssssssssssss src/DETHRACE/common/mainloop.c 634
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 636
+~ssssssss src/DETHRACE/common/mainloop.c 627
+~ssssssssssss src/DETHRACE/common/mainloop.c 638
+~ssssssssssss src/DETHRACE/common/mainloop.c 639
+~ssssssssssss src/DETHRACE/common/mainloop.c 640
+~ssssssssssss src/DETHRACE/common/mainloop.c 641
+~ssssssssssss src/DETHRACE/common/mainloop.c 642
+        } else {
+~ssssssssssss src/DETHRACE/common/mainloop.c 644
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 646
+~ssssssssssss src/DETHRACE/common/mainloop.c 647
+~ssssssssssss src/DETHRACE/common/mainloop.c 648
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 650
+~ssssssss src/DETHRACE/common/mainloop.c 651
+~ssssssss src/DETHRACE/common/mainloop.c 652
+~ssssssss src/DETHRACE/common/mainloop.c 653
+~ssssssss src/DETHRACE/common/mainloop.c 654
+~ssssssss src/DETHRACE/common/mainloop.c 655
+~ssssssssssss src/DETHRACE/common/mainloop.c 656
+~ssssssssssss src/DETHRACE/common/mainloop.c 657
+~ssssssss src/DETHRACE/common/mainloop.c 627
+~ssssssssssss src/DETHRACE/common/mainloop.c 659
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 661
+~ssssssss src/DETHRACE/common/mainloop.c 662
+~ssssssss src/DETHRACE/common/mainloop.c 663
+~ssssssss src/DETHRACE/common/mainloop.c 664
+~ssssssss src/DETHRACE/common/mainloop.c 665
+~ssssssss src/DETHRACE/common/mainloop.c 666
+~ssssssss src/DETHRACE/common/mainloop.c 667
+~ssssssss src/DETHRACE/common/mainloop.c 668
+~ssssssss src/DETHRACE/common/mainloop.c 627
+~ssssssssssss src/DETHRACE/common/mainloop.c 670
+~ssssssssssss src/DETHRACE/common/mainloop.c 671
+        }
+~ssssssss src/DETHRACE/common/mainloop.c 673
+~ssssssss src/DETHRACE/common/mainloop.c 674
+~ssssssss src/DETHRACE/common/mainloop.c 624
+~ssssssss src/DETHRACE/common/mainloop.c 625
+~ssssssss src/DETHRACE/common/mainloop.c 677
+    gFrank_frame_start_time = frame_start_time;
+    return 0;
+}
+static void FrankFrameAhead(void) {
+    gFrank_frame_ahead = 1 + MainGameLoopFrame();
+}
+#endif
+
+@ 606 0 12
+#ifdef FRANK_CARMA
+        if (gFrank_frame_ahead) {
+            int left = gFrank_frame_ahead == 2;
+            gFrank_frame_ahead = 0;
+            if (left) {
+                break;
+            }
+        } else if (MainGameLoopFrame()) {
+            break;
+        }
+        frame_start_time = gFrank_frame_start_time;
+#else
+@ 677 0 1
+#endif
+@ 687 0 3
+#endif
+#ifdef FRANK_CARMA
+            gFrank_frame_overlap = FrankFrameAhead;
+@ 689 0 3
+#ifdef FRANK_CARMA
+            gFrank_frame_overlap = NULL;
+#endif
+= src/DETHRACE/common/options.c 5f2b9013fceab37551c6cf4701dd3715fa186571cbb618945564986753f3ea9b df18f56ca1d8f39520cefdb20bea801b8cbc93f94cc5d5f48e4bdecc49e822e4
+@ 1458 0 6
+#ifdef FRANK_CARMA
+        // frank-carma: the alternative configuration chosen (A-D) is
+        // in OPTIONS.TXT, which the game writes when it quits: a board is
+        // switched off instead
+~ssssssss src/DETHRACE/common/options.c 509
+#endif
+= src/DETHRACE/common/sound.c bf6f404e998cc4c65f54ed868a9d9c73441a9c6c400a303c437d3f496df46a17 2dfa5c7554bde0ac1b239bb9ad6d3b981a5359af461f1ea39b54d916d8d57931
+@ 120 0 8
+#ifdef FRANK_CARMA
+    /* the whole game is on the card (/carma/DATA), and there is no CD drive:
+     * a full installation whatever PATHS.TXT says, so the CD music (the
+     * tracks as files, src/rp2350/cg_music.c) plays and no file is looked
+     * for on a CD */
+~ssss src/DETHRACE/common/sound.c 135
+    return;
+#endif
+= src/DETHRACE/common/spark.c 6fdd9e048e6204d5a3081e59d9a26d84cde04928b9dbabd2378a039ab5dc2ddc ce427bdc332ab5d30fb9e34debc92e9101a9efdf1c1c45a91930f7eeeebdc89a
+@ 1 0 3
+#ifdef FRANK_CARMA
+extern void FrankPrimDrain(void);
+#endif
+@ 266 0 5
+#ifdef FRANK_CARMA
+    // it draws into the buffers itself: the queued primitives first
+    FrankPrimDrain();
+#endif
+
+@ 1053 0 30
+#ifdef FRANK_CARMA
+// frank-carma: a smoke circle is drawn by core 1, in its place in the
+// rasteriser's queue (after the scene's triangles before it): its arguments
+// go into a ring here, with copies of the pixelmaps (the game may change them
+// before core 1 gets to it) and a seed for its own random numbers (core 1
+// keeps out of the game's rand()).
+extern int FrankPrimJob(void* fn, uintptr_t a0, uintptr_t a1, uintptr_t a2, uintptr_t a3, uintptr_t a4, uintptr_t a5);
+~ lib/BRender-v1.3.2/core/fmt/loadbmp.c 48
+~ssss src/DETHRACE/common/spark.c 204
+    br_scalar r, extra_z, strength, aspect;
+    br_pixelmap screen, depth, shade;
+    tU32 seed;
+} tFrank_smoke_job;
+#define FRANK_SMOKE_JOBS 128
+static tFrank_smoke_job gFrank_smoke_jobs[FRANK_SMOKE_JOBS];
+static tU32 gFrank_smoke_put;
+static volatile tU32 gFrank_smoke_done;
+static tU32 gFrank_smoke_rng;
+int gFrank_smoke_queue = 1; // "smokeq": switch it off
+static void SmokeCircleDraw(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table);
+// IRandomBetween(-1, 1) for the circle's edge
+static int FrankSmokeRandom(void) {
+    gFrank_smoke_rng = gFrank_smoke_rng * 1664525u + 1013904223u;
+    return (int)(((gFrank_smoke_rng >> 16) * 3u) >> 16) - 1;
+}
+static void FrankSmokeJob(tFrank_smoke_job* pJob) {
+    gFrank_smoke_rng = pJob->seed;
+    SmokeCircleDraw(&pJob->o, pJob->r, pJob->extra_z, pJob->strength, pJob->aspect, &pJob->screen, &pJob->depth, &pJob->shade);
+    gFrank_smoke_done++;
+}
+@ 1054 0 33
+    tFrank_smoke_job* job;
+    tU32 seed;
+
+~ssss src/DETHRACE/common/spark.c 1500
+    if (gFrank_smoke_queue) {
+        if (gFrank_smoke_put - gFrank_smoke_done >= FRANK_SMOKE_JOBS) {
+            FrankPrimDrain();
+        }
+        job = &gFrank_smoke_jobs[gFrank_smoke_put % FRANK_SMOKE_JOBS];
+        job->o = *o;
+        job->r = r;
+        job->extra_z = extra_z;
+        job->strength = strength;
+        job->aspect = pAspect;
+        job->screen = *pRender_screen;
+        job->depth = *pDepth_buffer;
+        job->shade = *pShade_table;
+        job->seed = seed;
+        if (FrankPrimJob((void*)FrankSmokeJob, (uintptr_t)job, 0, 0, 0, 0, 0)) {
+            gFrank_smoke_put++;
+            return;
+        }
+    }
+    // it draws into the buffers itself: the queued primitives first
+    FrankPrimDrain();
+    gFrank_smoke_rng = seed;
+    SmokeCircleDraw(o, r, extra_z, strength, pAspect, pRender_screen, pDepth_buffer, pShade_table);
+}
+#define IRandomBetween(pA, pB) FrankSmokeRandom()
+static void SmokeCircleDraw(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar strength, br_scalar pAspect, br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_pixelmap* pShade_table) {
+#else
+~ src/DETHRACE/common/spark.c 1054
+#endif
+@ 1246 0 3
+#ifdef FRANK_CARMA
+#undef IRandomBetween
+#endif
+= src/DETHRACE/main.c 0516314977b784443ed2d9e74ca004f73c70904d35e79f17534bfbef17c2ee86 97470d92c7923d1ac83c9e253a15950ee81008113facf8a338479211171d530e
+@ 25 0 1
+#ifndef FRANK_CARMA
+@ 27 0 1
+#endif
+= src/DETHRACE/pc-all/allsys.c c164772f8286ec4cef431bb63aa9d0072a111d91e43ea1c45a42b4638cc5f60f 5f552e3d97279150631f475c5fb7a58e52736ffd828cd63d58b212fb50fa0d4a
+@ 19 0 3
+#ifdef FRANK_CARMA
+#include "cg_platform.h"
+#endif
+@ 462 0 8
+#ifdef FRANK_CARMA
+    // the render target in SRAM (src/rp2350/cg_video.c), not in PSRAM
+    if (gBack_screen != NULL && gBack_screen->row_bytes == gBack_screen->width) {
+        void* pixels = gBack_screen->pixels;
+        gBack_screen->pixels = cg_game_back_buffer();
+~ssssssss lib/BRender-v1.3.2/core/pixelmap/pmmem.c 276
+    }
+#endif
+@ 766 0 7
+#ifdef FRANK_CARMA
+    // 8 MB of PSRAM for everything: a shorter replay (CG_REPLAY_BYTES)
+    lba = CG_REPLAY_BYTES + 300000;
+    if (CG_REPLAY_BYTES == 0) {
+~ssssssss src/DETHRACE/pc-all/allsys.c 886
+    }
+#else
+@ 767 0 1
+#endif
+@ 884 0 8
+#ifdef FRANK_CARMA
+        } else if (strcasecmp(pArgv[i], "-halftex") == 0) {
+            extern int gFrank_halve_textures;
+            gFrank_halve_textures = 1;
+        } else if (strcasecmp(pArgv[i], "-fulltex") == 0) {
+            extern int gFrank_halve_textures;
+            gFrank_halve_textures = 0;
+#endif
++ src/harness/audio/frank.c 0acde22e0332e50a5a4a594281477848cfcd0c2ca0872caf71a08a73b7f4870d 291
+/*
+ * frank-carma: the audio backend for the RP2350. S3's samples (8-bit
+ * unsigned PCM, mono or stereo, any rate) play on MAX_VOICES voices with
+ * their own pitch, left and right volume and looping; the mix runs on
+ * core 1 into src/rp2350/cg_sound.c's ring (cg_sound_init).
+ *
+ * The game (core 0) only sets a voice's fields; a voice is started by
+ * setting `active` last. Stopping one waits until core 1 is out of the
+ * mixing block that may still read it (cg_core1_sync), as the sample's
+ * memory may be freed right after. No CD audio, no Smacker stream (yet).
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "harness/audio.h"
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cg_platform.h"
+
+#define MAX_VOICES 24
+#define FRAC_BITS 16
+
+typedef struct {
+    const uint8_t* data;
+    uint32_t frames;   // length in frames
+    uint32_t pos;      // in frames, FRAC_BITS fraction
+    uint32_t step;     // per output frame, FRAC_BITS fraction
+    int vol_l, vol_r;  // 0..256
+    uint8_t channels;
+    uint8_t loop;
+    volatile uint8_t active;
+    void* owner;       // the tFrank_sample that started it
+} tVoice;
+
+// S3's type_struct_sample, a channel's: a voice while it plays
+typedef struct {
+    int voice;
+    int rate;     // the sample's own rate
+    int new_rate; // the rate it plays at
+    int vol_l, vol_r;
+} tFrank_sample;
+
+static tVoice voices[MAX_VOICES];
+static int output_rate = 22050;
+
+static inline int clip16(int v) {
+    return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+}
+
+// core 1: frames of interleaved 16-bit stereo
+static void __attribute__((section(".time_critical.mix"))) Frank_Mix(int16_t* lr, int frames) {
+    static int32_t acc[2 * 128];
+    int i, v;
+
+    if (frames > 128) {
+        frames = 128;
+    }
+    memset(acc, 0, sizeof(int32_t) * 2 * frames);
+    for (v = 0; v < MAX_VOICES; v++) {
+        tVoice* vc = &voices[v];
+        uint32_t pos, step, end;
+        const uint8_t* d;
+        int vl, vr;
+
+        if (!vc->active) {
+            continue;
+        }
+        d = vc->data;
+        pos = vc->pos;
+        step = vc->step;
+        end = vc->frames << FRAC_BITS;
+        vl = vc->vol_l;
+        vr = vc->vol_r;
+        for (i = 0; i < frames; i++) {
+            uint32_t idx;
+            if (pos >= end) {
+                if (!vc->loop || end == 0) {
+                    vc->active = 0;
+                    break;
+                }
+                pos -= end;
+            }
+            idx = pos >> FRAC_BITS;
+            if (vc->channels == 2) {
+                acc[2 * i] += ((int)d[2 * idx] - 128) * vl;
+                acc[2 * i + 1] += ((int)d[2 * idx + 1] - 128) * vr;
+            } else {
+                int s = (int)d[idx] - 128;
+                acc[2 * i] += s * vl;
+                acc[2 * i + 1] += s * vr;
+            }
+            pos += step;
+        }
+        vc->pos = pos;
+    }
+    // a voice at full volume peaks at 128 * 256: half scale; two of them full
+    for (i = 0; i < 2 * frames; i++) {
+        lr[i] = (int16_t)clip16(acc[i]);
+    }
+}
+
+static void Frank_StopVoice(int v) {
+    if (v < 0) {
+        return;
+    }
+    if (voices[v].active) {
+        voices[v].active = 0;
+        cg_core1_sync();
+    }
+}
+
+// the sample's voice, if it is still the one playing it
+static int Frank_VoiceOf(tFrank_sample* s) {
+    if (s->voice >= 0 && voices[s->voice].owner == s && voices[s->voice].active) {
+        return s->voice;
+    }
+    return -1;
+}
+
+static void Frank_UpdateVoice(tFrank_sample* s) {
+    tVoice* vc;
+
+    if (s->voice < 0 || voices[s->voice].owner != s) {
+        return;
+    }
+    vc = &voices[s->voice];
+    vc->vol_l = s->vol_l;
+    vc->vol_r = s->vol_r;
+    if (s->new_rate > 0) {
+        vc->step = (uint32_t)(((uint64_t)s->new_rate << FRAC_BITS) / (uint32_t)output_rate);
+    }
+}
+
+tAudioBackend_error_code AudioBackend_Init(void) {
+    output_rate = cg_sound_rate();
+    memset(voices, 0, sizeof(voices));
+    cg_sound_init(Frank_Mix);
+    return eAB_success;
+}
+
+void AudioBackend_UnInit(void) {
+    int v;
+
+    for (v = 0; v < MAX_VOICES; v++) {
+        voices[v].active = 0;
+    }
+    cg_core1_sync();
+}
+
+/* the CD music: the tracks as files on the card (src/rp2350/cg_music.c) */
+tAudioBackend_error_code AudioBackend_InitCDA(void) {
+    const int ok = cg_music_available();
+    printf("music: CD tracks %s\n", ok ? "on the card" : "not found");
+    return ok ? eAB_success : eAB_error;
+}
+
+void AudioBackend_UnInitCDA(void) {
+}
+
+void* AudioBackend_AllocateSampleTypeStruct(void) {
+    tFrank_sample* s;
+
+    s = malloc(sizeof(tFrank_sample));
+    if (s == NULL) {
+        return NULL;
+    }
+    s->voice = -1;
+    s->rate = 0;
+    s->new_rate = 0;
+    s->vol_l = s->vol_r = 256;
+    return s;
+}
+
+tAudioBackend_error_code AudioBackend_PlaySample(void* type_struct_sample, int channels, void* data, int size, int rate, int loop) {
+    tFrank_sample* s = type_struct_sample;
+    tVoice* vc;
+    int v;
+
+    if (s == NULL || data == NULL || size <= 0 || rate <= 0) {
+        return eAB_error;
+    }
+    // its own voice again, else a free one
+    v = Frank_VoiceOf(s);
+    Frank_StopVoice(v);
+    if (v < 0) {
+        for (v = 0; v < MAX_VOICES && voices[v].active; v++) {
+        }
+        if (v == MAX_VOICES) {
+            return eAB_error;
+        }
+    }
+    s->voice = v;
+    vc = &voices[v];
+    vc->owner = s;
+    s->rate = rate;
+    if (s->new_rate <= 0) {
+        s->new_rate = rate;
+    }
+    vc->data = data;
+    vc->channels = channels == 2 ? 2 : 1;
+    vc->frames = (uint32_t)size / vc->channels;
+    vc->pos = 0;
+    vc->loop = loop != 0;
+    Frank_UpdateVoice(s);
+    __asm volatile("dmb" ::: "memory");
+    vc->active = 1;
+    return eAB_success;
+}
+
+int AudioBackend_SoundIsPlaying(void* type_struct_sample) {
+    tFrank_sample* s = type_struct_sample;
+
+    return s != NULL && Frank_VoiceOf(s) >= 0;
+}
+
+tAudioBackend_error_code AudioBackend_StopSample(void* type_struct_sample) {
+    tFrank_sample* s = type_struct_sample;
+
+    if (s != NULL) {
+        Frank_StopVoice(Frank_VoiceOf(s));
+    }
+    return eAB_success;
+}
+
+// unused: SetVolumeSeparate succeeds, so S3 does not fall back to these
+tAudioBackend_error_code AudioBackend_SetVolume(void* type_struct_sample, int volume) {
+    return eAB_error;
+}
+
+tAudioBackend_error_code AudioBackend_SetPan(void* type_struct_sample, int pan) {
+    return eAB_error;
+}
+
+tAudioBackend_error_code AudioBackend_SetFrequency(void* type_struct_sample, int original_rate, int new_rate) {
+    tFrank_sample* s = type_struct_sample;
+
+    if (s == NULL) {
+        return eAB_error;
+    }
+    s->new_rate = new_rate;
+    Frank_UpdateVoice(s);
+    return eAB_success;
+}
+
+// S3's volumes: 0..255 each side
+tAudioBackend_error_code AudioBackend_SetVolumeSeparate(void* type_struct_sample, int left_volume, int right_volume) {
+    tFrank_sample* s = type_struct_sample;
+
+    if (s == NULL) {
+        return eAB_error;
+    }
+    s->vol_l = left_volume < 0 ? 0 : left_volume > 255 ? 256 : left_volume;
+    s->vol_r = right_volume < 0 ? 0 : right_volume > 255 ? 256 : right_volume;
+    Frank_UpdateVoice(s);
+    return eAB_success;
+}
+
+tAudioBackend_error_code AudioBackend_PlayCDA(int track) {
+    if (cg_music_play(track)) return eAB_success;
+    printf("music: track %d did not start\n", track);
+    return eAB_error;
+}
+
+tAudioBackend_error_code AudioBackend_StopCDA(void) {
+    cg_music_stop();
+    return eAB_success;
+}
+
+int AudioBackend_CDAIsPlaying(void) {
+    return cg_music_playing();
+}
+
+tAudioBackend_error_code AudioBackend_SetCDAVolume(int volume) {
+    cg_music_set_volume(volume);
+    return eAB_success;
+}
+
+// Used by smackw32
+tAudioBackend_stream* AudioBackend_StreamOpen(int bitdepth, int channels, unsigned int sample_rate) {
+    return NULL;
+}
+
+tAudioBackend_error_code AudioBackend_StreamWrite(tAudioBackend_stream* stream_handle, const unsigned char* data, unsigned long size) {
+    return eAB_error;
+}
+
+tAudioBackend_error_code AudioBackend_StreamClose(tAudioBackend_stream* stream_handle) {
+    return eAB_error;
+}
+= src/harness/harness.c 5db38f1df64da3e8c66e1ad6224dbdbea8754d26dc6fb79e244d01d29367d58a f194f2bd86ddd5693c25a65d04a2f92e077568e67107520a75880abc61d828ad
+@ 26 0 3
+#ifdef FRANK_CARMA
+extern const tPlatform_bootstrap FRANK_bootstrap;
+#endif
+@ 28 0 4
+#if defined(FRANK_CARMA)
+    &FRANK_bootstrap,
+~ src/harness/harness.c 31
+#endif
++ src/harness/os/frank.c d256094d8469f1fd73c306846e068b016ee98a65ff2ea92a42f125033cc44a6f 117
+/*
+ * frank-carma: the OS layer for the RP2350 (from os/null.c). Files
+ * are FatFs (case-insensitive) through newlib's stdio and the dirent of
+ * src/rp2350/cg_fs.c; the game lives in /carma on the SD card. No signals,
+ * no sockets.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include "harness/os.h"
+
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CG_BASEDIR "/carma"
+
+static DIR* directory_iterator;
+static char name_buf[256];
+
+void OS_InstallSignalHandler(char* program_name) {
+}
+
+void OS_RemoveSignalHandler(void) {
+}
+
+char* OS_GetFirstFileInDirectory(char* path) {
+    if (directory_iterator != NULL) {
+        closedir(directory_iterator);
+    }
+    directory_iterator = opendir(path);
+    if (directory_iterator == NULL) {
+        return NULL;
+    }
+    return OS_GetNextFileInDirectory();
+}
+
+// Required: continue directory iteration. If no more files, return NULL
+char* OS_GetNextFileInDirectory(void) {
+    struct dirent* entry;
+
+    if (directory_iterator == NULL) {
+        return NULL;
+    }
+    while ((entry = readdir(directory_iterator)) != NULL) {
+        if (entry->d_type == DT_REG) {
+            return entry->d_name;
+        }
+    }
+    closedir(directory_iterator);
+    directory_iterator = NULL;
+    return NULL;
+}
+
+FILE* OS_fopen(const char* pathname, const char* mode) {
+    return fopen(pathname, mode);
+}
+
+size_t OS_ConsoleReadPassword(char* pBuffer, size_t pBufferLen) {
+    pBuffer[0] = '\0';
+    return 0;
+}
+
+char* OS_Dirname(const char* path) {
+    char* slash;
+
+    strncpy(name_buf, path, sizeof(name_buf) - 1);
+    name_buf[sizeof(name_buf) - 1] = '\0';
+    slash = strrchr(name_buf, '/');
+    if (slash == NULL) {
+        strcpy(name_buf, ".");
+    } else if (slash == name_buf) {
+        name_buf[1] = '\0';
+    } else {
+        *slash = '\0';
+    }
+    return name_buf;
+}
+
+char* OS_Basename(const char* path) {
+    const char* slash = strrchr(path, '/');
+
+    strncpy(name_buf, slash ? slash + 1 : path, sizeof(name_buf) - 1);
+    name_buf[sizeof(name_buf) - 1] = '\0';
+    return name_buf;
+}
+
+char* OS_GetWorkingDirectory(char* argv0) {
+    return CG_BASEDIR;
+}
+
+int OS_GetPrefPath(char* dest, char* name) {
+    strcpy(dest, CG_BASEDIR "/");
+    return 0;
+}
+
+int OS_GetAdapterAddress(char* name, void* pSockaddr_in) {
+    return 0;
+}
+
+int OS_InitSockets(void) {
+    return -1;
+}
+
+int OS_GetLastSocketError(void) {
+    return 0;
+}
+
+void OS_CleanupSockets(void) {
+}
+
+int OS_SetSocketNonBlocking(int socket) {
+    return -1;
+}
+
+int OS_CloseSocket(int socket) {
+    return -1;
+}
++ src/harness/platforms/frank.c 62591ecadf78b16634106a7d15c7d16309eb1961170da21a19b4c840be71dc60 212
+/*
+ * frank-carma: the platform for the RP2350 (FRANK M2 board), in
+ * place of SDL. The 8-bit frames of the virtualframebuffer device are
+ * copied into the HDMI framebuffers (src/rp2350/cg_video.c, 320x200,
+ * letterboxed on 640x480), the palette is latched at vsync, keys
+ * and the mouse come from USB HID and the console (cg_input.c).
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "harness.h"
+#include "harness/config.h"
+#include "harness/hooks.h"
+#include "harness/trace.h"
+#include "hid_scancode_map.h"
+
+#include "cg_platform.h"
+
+static void (*gKeyHandler_func)(void);
+
+// 32 bytes, 1 bit per key. Matches dos executable behavior
+static br_uint_32 key_state[8];
+
+static int render_width = 320, render_height = 200;
+static int mouse_x, mouse_y, mouse_buttons;
+
+static void Frank_Harness_SetScancode(int scancode, int down) {
+    if (down) {
+        key_state[scancode >> 5] |= (1u << (scancode & 0x1F));
+    } else {
+        key_state[scancode >> 5] &= ~(1u << (scancode & 0x1F));
+    }
+}
+
+static void Frank_Harness_KeyEvent(int hid_usage, int down) {
+    int scancode = hid_scancode_map[hid_usage & 0xff];
+
+    if (scancode == 0) {
+        return;
+    }
+    Frank_Harness_SetScancode(scancode, down);
+    if (gKeyHandler_func != NULL) {
+        gKeyHandler_func();
+    }
+}
+
+static void Frank_Harness_ProcessWindowMessages(void) {
+    int dx, dy;
+
+    cg_input_poll();
+    cg_input_mouse(&dx, &dy, &mouse_buttons);
+    // HID counts are fine-grained: halve them for the 320x200 screen
+    mouse_x += dx / 2;
+    mouse_y += dy / 2;
+    if (mouse_x < 0) {
+        mouse_x = 0;
+    } else if (mouse_x >= render_width) {
+        mouse_x = render_width - 1;
+    }
+    if (mouse_y < 0) {
+        mouse_y = 0;
+    } else if (mouse_y >= render_height) {
+        mouse_y = render_height - 1;
+    }
+}
+
+static void Frank_Harness_SetKeyHandler(void (*handler_func)(void)) {
+    gKeyHandler_func = handler_func;
+}
+
+static void Frank_Harness_GetKeyboardState(br_uint_32* buffer) {
+    memcpy(buffer, key_state, sizeof(key_state));
+}
+
+static int Frank_Harness_GetMouseButtons(int* pButton1, int* pButton2) {
+    *pButton1 = mouse_buttons & 1;
+    *pButton2 = (mouse_buttons >> 1) & 1;
+    return 0;
+}
+
+static int Frank_Harness_GetMousePosition(int* pX, int* pY) {
+    *pX = mouse_x;
+    *pY = mouse_y;
+    return 0;
+}
+
+static int Frank_Harness_SetWindowPos(void* hWnd, int x, int y, int nWidth, int nHeight) {
+    return 0;
+}
+
+static void Frank_Harness_DestroyWindow(void) {
+}
+
+static int Frank_Harness_ShowCursor(int show) {
+    return 0;
+}
+
+static void Frank_Harness_Sleep(br_uint_32 dwMilliseconds) {
+    cg_sleep_ms(dwMilliseconds);
+}
+
+static br_uint_32 Frank_Harness_GetTicks(void) {
+    return cg_ticks_ms();
+}
+
+static int Frank_Harness_ShowErrorMessage(char* title, char* message) {
+    fprintf(stderr, "%s: %s\n", title, message);
+    cg_shell_error(title, "Press any key to restart");
+    cg_con_printf("%s\n", message);
+    return 0;
+}
+
+static void Frank_Harness_CreateWindow(const char* title, int width, int height, tHarness_window_type window_type) {
+    render_width = width;
+    render_height = height;
+    mouse_x = width / 2;
+    mouse_y = height / 2;
+    if (width != CG_W || height != CG_GAME_H) {
+        LOG_PANIC2("unsupported screen (320x200 only), width %d", width);
+    }
+}
+
+// the rasteriser's queue (pentprim/frank_queue.c) and the game's state
+// (common/graphics.c)
+extern void FrankPrimPresent(const void* src);
+extern void FrankPrimDrain(void);
+extern int FrankGameRacing(void);
+
+static void Frank_Harness_Swap(br_pixelmap* back_buffer) {
+    static uint8_t* staging;
+    const uint8_t* src;
+    int y;
+
+    Frank_Harness_ProcessWindowMessages();
+
+    // core 1 copies the frame to the screen when the scanout is outside the
+    // picture (cg_video.c), after what it still has to draw into it; the
+    // game's next writes into the back buffer wait for that: at once out of
+    // a race (the menus draw anywhere), at the start of the next frame in a
+    // race (RenderAFrame), after the game logic
+    src = (const uint8_t*)back_buffer->pixels;
+    if (back_buffer->row_bytes != CG_W || back_buffer->width != CG_W || back_buffer->height < CG_H) {
+        if (staging == NULL) {
+            staging = malloc(CG_W * CG_H);
+        }
+        for (y = 0; y < CG_H && y < back_buffer->height; y++) {
+            memcpy(staging + y * CG_W, (const uint8_t*)back_buffer->pixels + y * back_buffer->row_bytes, CG_W);
+        }
+        src = staging;
+    }
+    FrankPrimPresent(src);
+    if (FrankGameRacing()) {
+        extern void FrankPhase(int pNext);
+        FrankPhase(3);
+    }
+    cg_video_frame();
+    cg_frame_done();
+    if (!FrankGameRacing() || src == staging) {
+        FrankPrimDrain();
+    }
+}
+
+static void Frank_Harness_PaletteChanged(br_colour entries[256]) {
+    uint8_t rgb[768];
+    int i;
+
+    for (i = 0; i < 256; i++) {
+        rgb[3 * i + 0] = BR_RED(entries[i]);
+        rgb[3 * i + 1] = BR_GRN(entries[i]);
+        rgb[3 * i + 2] = BR_BLU(entries[i]);
+    }
+    cg_video_set_palette(rgb, 3);
+}
+
+static void Frank_Harness_GetViewport(int* x, int* y, float* width_multipler, float* height_multiplier) {
+    *x = 0;
+    *y = 0;
+    *width_multipler = 1.0f;
+    *height_multiplier = 1.0f;
+}
+
+static int Frank_Harness_Platform_Init(tHarness_platform* platform) {
+    platform->ProcessWindowMessages = Frank_Harness_ProcessWindowMessages;
+    platform->Sleep = Frank_Harness_Sleep;
+    platform->GetTicks = Frank_Harness_GetTicks;
+    platform->ShowCursor = Frank_Harness_ShowCursor;
+    platform->SetWindowPos = Frank_Harness_SetWindowPos;
+    platform->DestroyWindow = Frank_Harness_DestroyWindow;
+    platform->SetKeyHandler = Frank_Harness_SetKeyHandler;
+    platform->GetKeyboardState = Frank_Harness_GetKeyboardState;
+    platform->GetMousePosition = Frank_Harness_GetMousePosition;
+    platform->GetMouseButtons = Frank_Harness_GetMouseButtons;
+    platform->ShowErrorMessage = Frank_Harness_ShowErrorMessage;
+
+    platform->CreateWindow_ = Frank_Harness_CreateWindow;
+    platform->Swap = Frank_Harness_Swap;
+    platform->PaletteChanged = Frank_Harness_PaletteChanged;
+    platform->GL_GetProcAddress = NULL;
+    platform->GetViewport = Frank_Harness_GetViewport;
+
+    cg_input_set_key_callback(Frank_Harness_KeyEvent);
+    return 0;
+}
+
+const tPlatform_bootstrap FRANK_bootstrap = {
+    "frank",
+    "FRANK RP2350 board: HDMI, USB HID",
+    ePlatform_cap_software,
+    Frank_Harness_Platform_Init,
+};
++ src/harness/platforms/hid_scancode_map.h 952ab8921954b89004e2bdd72acd16a826b6cf1c1d7a24e6604f2678a609d3a9 114
+/*
+ * frank-carma - USB HID keyboard usages to the PC scancodes the game
+ * reads (generated from sdl2_scancode_map.h: SDL's scancodes are the HID
+ * usages). drivers/usbhid reports the modifiers as 0xE0 Ctrl, 0xE1 Shift and
+ * 0xE2 Alt, left and right merged: those are the left keys here.
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#ifndef HID_SCANCODE_MAP_H
+#define HID_SCANCODE_MAP_H
+
+#include "dethrace_scancodes.h"
+
+static const unsigned char hid_scancode_map[256] = {
+    [0x29] = SCANCODE_ESCAPE, /* ESCAPE */
+    [0x1E] = SCANCODE_1, /* 1 */
+    [0x1F] = SCANCODE_2, /* 2 */
+    [0x20] = SCANCODE_3, /* 3 */
+    [0x21] = SCANCODE_4, /* 4 */
+    [0x22] = SCANCODE_5, /* 5 */
+    [0x23] = SCANCODE_6, /* 6 */
+    [0x24] = SCANCODE_7, /* 7 */
+    [0x25] = SCANCODE_8, /* 8 */
+    [0x26] = SCANCODE_9, /* 9 */
+    [0x27] = SCANCODE_0, /* 0 */
+    [0x2D] = SCANCODE_MINUS, /* MINUS */
+    [0x2E] = SCANCODE_EQUALS, /* EQUALS */
+    [0x2A] = SCANCODE_BACK, /* BACKSPACE */
+    [0x2B] = SCANCODE_TAB, /* TAB */
+    [0x14] = SCANCODE_Q, /* Q */
+    [0x1A] = SCANCODE_W, /* W */
+    [0x08] = SCANCODE_E, /* E */
+    [0x15] = SCANCODE_R, /* R */
+    [0x17] = SCANCODE_T, /* T */
+    [0x1C] = SCANCODE_Y, /* Y */
+    [0x18] = SCANCODE_U, /* U */
+    [0x0C] = SCANCODE_I, /* I */
+    [0x12] = SCANCODE_O, /* O */
+    [0x13] = SCANCODE_P, /* P */
+    [0x2F] = SCANCODE_LBRACKET, /* LEFTBRACKET */
+    [0x30] = SCANCODE_RBRACKET, /* RIGHTBRACKET */
+    [0x28] = SCANCODE_RETURN, /* RETURN */
+    [0x04] = SCANCODE_A, /* A */
+    [0x16] = SCANCODE_S, /* S */
+    [0x07] = SCANCODE_D, /* D */
+    [0x09] = SCANCODE_F, /* F */
+    [0x0A] = SCANCODE_G, /* G */
+    [0x0B] = SCANCODE_H, /* H */
+    [0x0D] = SCANCODE_J, /* J */
+    [0x0E] = SCANCODE_K, /* K */
+    [0x0F] = SCANCODE_L, /* L */
+    [0x33] = SCANCODE_SEMICOLON, /* SEMICOLON */
+    [0x34] = SCANCODE_APOSTROPHE, /* APOSTROPHE */
+    [0x35] = SCANCODE_GRAVE, /* GRAVE */
+    [0x31] = SCANCODE_BACKSLASH, /* BACKSLASH */
+    [0x1D] = SCANCODE_Z, /* Z */
+    [0x1B] = SCANCODE_X, /* X */
+    [0x06] = SCANCODE_C, /* C */
+    [0x19] = SCANCODE_V, /* V */
+    [0x05] = SCANCODE_B, /* B */
+    [0x11] = SCANCODE_N, /* N */
+    [0x10] = SCANCODE_M, /* M */
+    [0x36] = SCANCODE_COMMA, /* COMMA */
+    [0x37] = SCANCODE_PERIOD, /* PERIOD */
+    [0x38] = SCANCODE_SLASH, /* SLASH */
+    [0x55] = SCANCODE_MULTIPLY, /* KP_MULTIPLY */
+    [0x2C] = SCANCODE_SPACE, /* SPACE */
+    [0x39] = SCANCODE_CAPITAL, /* CAPSLOCK */
+    [0x3A] = SCANCODE_F1, /* F1 */
+    [0x3B] = SCANCODE_F2, /* F2 */
+    [0x3C] = SCANCODE_F3, /* F3 */
+    [0x3D] = SCANCODE_F4, /* F4 */
+    [0x3E] = SCANCODE_F5, /* F5 */
+    [0x3F] = SCANCODE_F6, /* F6 */
+    [0x40] = SCANCODE_F7, /* F7 */
+    [0x41] = SCANCODE_F8, /* F8 */
+    [0x42] = SCANCODE_F9, /* F9 */
+    [0x43] = SCANCODE_F10, /* F10 */
+    [0x53] = SCANCODE_NUMLOCK, /* NUMLOCKCLEAR */
+    [0x47] = SCANCODE_SCROLL, /* SCROLLLOCK */
+    [0x5F] = SCANCODE_NUMPAD7, /* KP_7 */
+    [0x60] = SCANCODE_NUMPAD8, /* KP_8 */
+    [0x61] = SCANCODE_NUMPAD9, /* KP_9 */
+    [0x56] = SCANCODE_SUBTRACT, /* KP_MINUS */
+    [0x5C] = SCANCODE_NUMPAD4, /* KP_4 */
+    [0x5D] = SCANCODE_NUMPAD5, /* KP_5 */
+    [0x5E] = SCANCODE_NUMPAD6, /* KP_6 */
+    [0x57] = SCANCODE_ADD, /* KP_PLUS */
+    [0x59] = SCANCODE_NUMPAD1, /* KP_1 */
+    [0x5A] = SCANCODE_NUMPAD2, /* KP_2 */
+    [0x5B] = SCANCODE_NUMPAD3, /* KP_3 */
+    [0x62] = SCANCODE_NUMPAD0, /* KP_0 */
+    [0x63] = SCANCODE_DECIMAL, /* KP_PERIOD */
+    [0x64] = SCANCODE_OEM_102, /* NONUSBACKSLASH */
+    [0x44] = SCANCODE_F11, /* F11 */
+    [0x45] = SCANCODE_F12, /* F12 */
+    [0x58] = SCANCODE_NUMPADENTER, /* KP_ENTER */
+    [0x54] = SCANCODE_DIVIDE, /* KP_DIVIDE */
+    [0x48] = SCANCODE_PAUSE, /* PAUSE */
+    [0x4A] = SCANCODE_HOME, /* HOME */
+    [0x52] = SCANCODE_UP, /* UP */
+    [0x4B] = SCANCODE_PGUP, /* PAGEUP */
+    [0x50] = SCANCODE_LEFT, /* LEFT */
+    [0x4F] = SCANCODE_RIGHT, /* RIGHT */
+    [0x4D] = SCANCODE_END, /* END */
+    [0x51] = SCANCODE_DOWN, /* DOWN */
+    [0x4E] = SCANCODE_PGDN, /* PAGEDOWN */
+    [0x49] = SCANCODE_INSERT, /* INSERT */
+    [0x4C] = SCANCODE_DELETE, /* DELETE */
+    [0xE0] = SCANCODE_LCONTROL,
+    [0xE1] = SCANCODE_LSHIFT,
+    [0xE2] = SCANCODE_LALT,
+};
+
+#endif
