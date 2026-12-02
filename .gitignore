@@ -1,0 +1,12 @@
+build/
+build-*/
+gamedata/
+release/*.uf2
+.DS_Store
+__pycache__/
+# the card's game files (sdcard/carma.zip): never published
+sdcard/
+# AI-tool files
+.claude/
+CLAUDE.md
+CLAUDE.local.md

@@ -1,0 +1,17 @@
+DRPixelmapRectangleMaskedCopy
+BrTokenType
+BrMatrix4Mul34
+SetupRenderBuffer
+Vertex_SurfaceComponentsSurf
+Vertex_TransformProjectOutcode
+actorRender
+_M_br_renderer_soft_partSetMany
+OnScreenCheck
+SurfaceIndexLit
+ValueSet
+sceneRenderAdd
+StaticCacheUpdate_PerModel
+V1Face_Outcode
+BrMatrix34TApplyV
+OpTriangleClip
+V1Face_Render
