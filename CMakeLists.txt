@@ -11,7 +11,7 @@
 # The boards and outputs are frank-shadowwarrior's: every frank-sdk board
 # with a picture and 8 MB of PSRAM (M1 M2 NA NB FZ FN Z0 PC TW AF OL), HDMI
 # on each, VGA on M1, M2 and PC (-DFRANK_VIDEO_OUT=vga; -DFRANK_VGA_BACKEND=
-# hstx|pio), composite on M2 (-DFRANK_VIDEO_OUT=composite); 504 MHz (FZ:
+# hstx|pio), composite on M2 (-DFRANK_VIDEO_OUT=composite); 504 MHz (TW:
 # 378), or not overclocked (-DCG_OVERCLOCK=OFF: 378, or 252 where the output
 # wants it). The board code (clocks, PSRAM, the console, recovery, video,
 # sound, the microSD, USB) is frank-sdk's (the frank-sdk submodule).
@@ -70,13 +70,14 @@ if(FRANK_VIDEO_OUT STREQUAL "composite" AND NOT FRANK_BOARD STREQUAL "M2")
 endif()
 
 # Clocks (frank-shadowwarrior's). Overclocked: 504 MHz, or the board's highest
-# (FZ: 378). Not: 378, or 252 where that is all the output takes (PIO HDMI
-# divides clk_sys by a whole number of 252 MHz: M1, Z0; FZ's 378 is already
+# (TW: 378). Not: 378, or 252 where that is all the output takes (PIO HDMI
+# divides clk_sys by a whole number of 252 MHz: M1, Z0; TW's 378 is already
 # its top). Every 640x480 output needs clk_sys a multiple of 126 MHz. The
 # PSRAM and flash take the board file's tuned values at its own clock.
 option(CG_OVERCLOCK "Overclocked (504 MHz) instead of 378 MHz" ON)
 set(_pio_hdmi OFF)
-if(FRANK_VIDEO_OUT STREQUAL "hdmi" AND (FRANK_BOARD_VIDEO_BACKEND STREQUAL "pio" OR FRANK_HDMI_BACKEND STREQUAL "pio"))
+if(FRANK_VIDEO_OUT STREQUAL "hdmi" AND (FRANK_BOARD_VIDEO_BACKEND STREQUAL "pio" OR FRANK_HDMI_BACKEND STREQUAL "pio"
+        OR FRANK_HDMI_BACKEND STREQUAL "murm"))
     set(_pio_hdmi ON)
 endif()
 if(FRANK_VIDEO_OUT STREQUAL "composite" AND NOT CG_OVERCLOCK)
@@ -84,15 +85,21 @@ if(FRANK_VIDEO_OUT STREQUAL "composite" AND NOT CG_OVERCLOCK)
     set(CG_OVERCLOCK ON)
 endif()
 if(CG_OVERCLOCK)
-    if(FRANK_BOARD STREQUAL "FZ")
+    if(FRANK_BOARD STREQUAL "TW")
         set(CG_CPU_MHZ 378)
     else()
         set(CG_CPU_MHZ 504)
     endif()
-elseif(FRANK_BOARD STREQUAL "FZ" OR _pio_hdmi)
+elseif(FRANK_BOARD STREQUAL "TW" OR _pio_hdmi)
     set(CG_CPU_MHZ 252)
 else()
     set(CG_CPU_MHZ 378)
+endif()
+# CG_MHZ: this clock (252, 378 or 504) instead of the choice above (a
+# release's extra variants: Z0's and TW's DVI at 378 and 252 too)
+set(CG_MHZ "" CACHE STRING "clk_sys in MHz (252, 378, 504) instead of CG_OVERCLOCK's")
+if(CG_MHZ)
+    set(CG_CPU_MHZ ${CG_MHZ})
 endif()
 if(CG_CPU_MHZ GREATER_EQUAL 504)
     set(CG_VREG VREG_VOLTAGE_1_65)
@@ -101,10 +108,14 @@ elseif(CG_CPU_MHZ GREATER_EQUAL 378)
 else()
     set(CG_VREG VREG_VOLTAGE_1_10)
 endif()
-# the image's name: <board>_frank-carma_<output>_<MHz>.uf2 (vgapio: VGA on PIO)
+# the image's name: <board>_frank-carma_<output>_<MHz>.uf2 (vgapio: VGA on PIO;
+# dvi: frank-sdk's murm, plain DVI over PIO)
 set(CG_OUT_NAME ${FRANK_VIDEO_OUT})
 if(FRANK_VIDEO_OUT STREQUAL "vga" AND FRANK_VGA_BACKEND STREQUAL "pio")
     set(CG_OUT_NAME vgapio)
+endif()
+if(FRANK_VIDEO_OUT STREQUAL "hdmi" AND FRANK_HDMI_BACKEND STREQUAL "murm")
+    set(CG_OUT_NAME dvi)
 endif()
 set(CG_IMAGE frank-carma_${CG_OUT_NAME}_${CG_CPU_MHZ})
 message(STATUS "frank-carma: ${FRANK_BOARD}, ${FRANK_VIDEO_OUT}, ${CG_CPU_MHZ} MHz, console ${FRANK_CONSOLE}")
