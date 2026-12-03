@@ -14,6 +14,8 @@
 #   HDMI:      M1 M2 NA NB FZ FN Z0 PC TW AF OL
 #   VGA:       M1 M2 PC (HSTX where the board has it), M2 on PIO (vgapio)
 #   composite: M2
+#   DVI:       every board (frank-sdk's murm: plain DVI over PIO on the HDMI
+#              port, for older DVI monitors; no HDMI sound)
 # No game data is included: the player copies the game's folder (the one
 # with DATA in it) to the SD card as /carma.
 #
@@ -34,6 +36,10 @@ VARIANTS=(
     "M2 -DFRANK_VIDEO_OUT=vga -DFRANK_VGA_BACKEND=pio"
     "M2 -DFRANK_VIDEO_OUT=composite"
 )
+for b in M1 M2 NA NB FZ FN Z0 PC TW AF OL; do VARIANTS+=("$b -DFRANK_HDMI_BACKEND=murm"); done
+# TW's DVI at 252 as well as 378; Z0's at 378 and 252 as well as 504
+VARIANTS+=("TW -DFRANK_HDMI_BACKEND=murm -DCG_OVERCLOCK=OFF"
+    "Z0 -DFRANK_HDMI_BACKEND=murm -DCG_MHZ=378" "Z0 -DFRANK_HDMI_BACKEND=murm -DCG_OVERCLOCK=OFF")
 mkdir -p release
 rm -f release/*_frank-carma_*_"$VER".uf2
 for v in "${VARIANTS[@]}"; do
