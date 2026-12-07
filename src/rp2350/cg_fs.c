@@ -117,6 +117,9 @@ int _open(const char *fn, int oflag, ...) {
     memset(f, 0, sizeof(*f));
     FRESULT fr = f_open(&f->fil, fn, mode);
     if (fr != FR_OK) {
+        /* the game probes for files it may not have: verbose only (~VERB~) */
+        static int reported;
+        if (frank_verbose || reported++ < 6) printf("open %s (mode %u): FatFs error %d\n", fn, mode, (int)fr);
         errno = fr_errno(fr);
         return -1;
     }
@@ -320,12 +323,29 @@ int closedir(DIR *d) {
 
 /* ---- the working directory (FatFs keeps it: FF_FS_RPATH 2) ---- */
 
+/* The directory is kept here, not asked of FatFs: f_getcwd cannot walk an
+ * exFAT volume (no ".." entries) and answers "0:/", the root, whatever the
+ * directory is; the game's data path came out as "0://DATA" and GENERAL.TXT
+ * was not found on an exFAT card (the README promises FAT32 or exFAT). */
+static char cwd[256] = "/";
+
 int chdir(const char *path) {
     FRESULT fr = f_chdir(path);
     if (fr != FR_OK) {
         errno = fr_errno(fr);
         return -1;
     }
+    char next[256];
+    if (path[0] == '/') {
+        snprintf(next, sizeof(next), "%s", path);
+    } else if (!strcmp(cwd, "/")) {
+        snprintf(next, sizeof(next), "/%s", path);
+    } else {
+        snprintf(next, sizeof(next), "%s/%s", cwd, path);
+    }
+    size_t n = strlen(next);
+    while (n > 1 && next[n - 1] == '/') next[--n] = '\0';
+    memcpy(cwd, next, n + 1);
     return 0;
 }
 
@@ -335,11 +355,11 @@ char *getcwd(char *buf, size_t size) {
         buf = own;
         size = sizeof(own);
     }
-    FRESULT fr = f_getcwd(buf, (UINT)size);
-    if (fr != FR_OK) {
-        errno = fr_errno(fr);
+    if (strlen(cwd) + 1 > size) {
+        errno = ERANGE;
         return NULL;
     }
+    strcpy(buf, cwd);
     return buf;
 }
 

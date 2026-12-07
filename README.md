@@ -27,9 +27,13 @@ renderer, and a platform layer for the board in place of SDL
   DACs without a filter of their own sound clean), on HDMI or the board's
   DAC; the CD music from the card (`/carma/MUSIC`)
 - the game's own low-memory mode (`-lomem`, as for 8 MB DOS machines), but
-  with the cockpit view: fewer pedestrians, simpler cars, no crush damage,
-  no pratcam, the smaller sound bank (the full detail needs ~3 MB more than
-  the PSRAM has)
+  with the cockpit view, the kinds of pedestrians as the memory allows (the
+  mode's stand-in, one kind for every pedestrian of the race, the same white
+  shirt on everybody and people for the cows, only once the PSRAM is down
+  to 1 MB) and the sounds the mode drops (the checkpoint, the repair, the
+  race complete, the final lap, the powerups): fewer pedestrians, simpler
+  cars, no crush damage, no pratcam, the smaller sound bank (the full
+  detail needs ~3 MB more than the PSRAM has)
 - not supported: the intro and race cutscenes (Smacker video), network play
 
 ## Boards
@@ -46,21 +50,26 @@ Every frank-sdk board with a picture and 8 MB of PSRAM. The image is
 | `fn` | FRANK Nano | `hdmi`, `dvi` |
 | `z0` | Waveshare RP2350-PiZero | `hdmi`, `dvi` |
 | `pc` | Olimex PICO-PC + Pico 2 with PSRAM | `hdmi`, `dvi`, `vga` |
-| `tw` | UKTailwind Pico Computer 3 | `hdmi`, `dvi` |
 | `af` | Adafruit Fruit Jam | `hdmi`, `dvi` |
 | `ol` | Olimex RP2350pc | `hdmi`, `dvi` |
 
 The M2's HDMI build is tested on hardware; the others are built, not run
 yet. `dvi` is the HDMI port as plain DVI (frank-sdk's murm back-end), for
-older DVI monitors: no HDMI sound; 504 MHz, the UKTailwind's 378 and 252,
-the Waveshare Z0's 504, 378 and 252. The sound goes to HDMI with an HDMI picture, else to the board's DAC
+older DVI monitors: no HDMI sound; 504 MHz, the Waveshare Z0's 504, 378
+and 252. The UKTailwind Pico Computer 3 (`tw`) is not released: frank-sdk
+marks it unstable (it does not run 504 MHz; `./build.sh TW
+-DFRANK_ALLOW_UNSTABLE=ON` builds it at 378 MHz for a test). The sound goes
+to HDMI with an HDMI picture, else to the board's DAC
 or codec (PWM where it has none). The USB port is the keyboard, mouse and
 gamepad host (on the Nano, the Z0 and the Fruit Jam: their PIO-USB port).
 
 ## Installing
 
 1. Hold BOOTSEL, plug the board in and copy the firmware for your board and
-   output to the RP2350 drive (or `picotool load -f FILE.uf2`).
+   output to the RP2350 drive (or `picotool load -f FILE.uf2`). A launcher
+   starts the image too: frank-kickstart, or murmulator-os2's "flash and
+   run .uf2" (1.02 and later: frank-sdk keeps the top of RAM, where MOS2
+   keeps its start word, out of the stack).
 2. Copy the game's folder to the SD card (FAT32 or exFAT) as `/carma`: the
    folder with `DATA` in it, from the full game (CD or GOG), the Splat Pack
    or the [Carmageddon demo](https://rr2000.cwaboard.co.uk/R4/PC/carmdemo.zip):
@@ -168,6 +177,7 @@ too):
 | `freeze` | stop the game's clock: the scene stays still and is drawn on (benchmarks) |
 | `c0help`, `qclear`, `slots N`, `vsync0`, `noraster` | switches for A/B tests: core 0 sharing triangles, the z-buffer cleared on the drawing cores, the work snapshots, the scanout window, no drawing |
 | `overlap`, `smokeq`, `zptsub` | more switches: the game's next frame while core 1 finishes the scene, smoke drawn by core 1, the subdivided perspective span (or the exact one) |
+| `pedsubs` | the low-memory mode's pedestrian substitutions (PEDSUBS.TXT) as the game applies them, from the next race |
 | `core1`, `bootinfo` | frank-sdk's: core 1's stack, the last boots and crash |
 
 `tools/race.sh` goes from a fresh boot to the first race; `tools/play.py`

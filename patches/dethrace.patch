@@ -2692,6 +2692,61 @@ static void FrankFrameAhead(void) {
         // switched off instead
 ~ssssssss src/DETHRACE/common/options.c 509
 #endif
+= src/DETHRACE/common/pedestrn.c 423edcfe0ba8fffe3111dd52c4b1812cdb22a19f6a45bf5caae04e053b02d31d 107e2c65e4c9c7cb596c9c84624cd2d7bf807869f190379d962a1a4e02627988
+@ 2925 0 41
+#ifdef FRANK_CARMA
+/* The low-memory mode's pedestrian substitutions (PEDSUBS.TXT: one kind of
+ * pedestrian for every one in the race, the same white shirt on everybody,
+ * people for the cows; a race's full set is 0.4 to 1.7 MB of frames, one
+ * kind 80 to 110 KB) are applied only once the PSRAM heap is down to
+ * FRANK_PED_RESERVE: the kinds met first in the race file load whole, the
+ * rest take the substitute. The reserve is what the track loads after the
+ * pedestrians, and the race's own allocations (a race ran within 120 KB of
+ * its load). "pedsubs" on the console puts the mode's substitutions back. */
+#define FRANK_PED_RESERVE (1024 * 1024)
+int gFrank_ped_subs = 0;
+extern size_t frank_psram_free(void);
+static unsigned char gFrank_ped_loaded[256];
+
+static int FrankPedRef(int pRef, tPed_subs* pSubs_array, int pSubs_count) {
+    int j;
+
+~ssss src/DETHRACE/common/pedestrn.c 2984
+        if (pSubs_array[j].orig == pRef) {
+            break;
+        }
+    }
+    if (j == pSubs_count) {
+        return pRef; /* no substitute for it: loaded whole, as always */
+    }
+    if (gFrank_ped_subs) {
+        return pSubs_array[j].subs;
+    }
+    if (pRef >= 0 && pRef < 256 && gFrank_ped_loaded[pRef]) {
+        return pRef; /* its frames are in already */
+    }
+    if (frank_psram_free() < FRANK_PED_RESERVE) {
+        return pSubs_array[j].subs;
+    }
+    if (pRef >= 0 && pRef < 256) {
+        gFrank_ped_loaded[pRef] = 1;
+    }
+    return pRef;
+}
+#endif
+
+@ 2980 0 3
+#ifdef FRANK_CARMA
+    memset(gFrank_ped_loaded, 0, sizeof(gFrank_ped_loaded));
+#endif
+@ 2983 0 1
+#ifndef FRANK_CARMA
+@ 2989 0 1
+#endif
+@ 3074 0 3
+#ifdef FRANK_CARMA
+            ref_number = FrankPedRef(ref_number, pSubs_array, pSubs_count);
+#endif
 = src/DETHRACE/common/sound.c bf6f404e998cc4c65f54ed868a9d9c73441a9c6c400a303c437d3f496df46a17 2dfa5c7554bde0ac1b239bb9ad6d3b981a5359af461f1ea39b54d916d8d57931
 @ 120 0 8
 #ifdef FRANK_CARMA
@@ -2819,6 +2874,17 @@ static void SmokeCircleDraw(br_vector3* o, br_scalar r, br_scalar extra_z, br_sc
         } else if (strcasecmp(pArgv[i], "-fulltex") == 0) {
             extern int gFrank_halve_textures;
             gFrank_halve_textures = 0;
+#endif
+= src/S3/s3.c a15a706759ea79e2ff2835e4b3a22abd6a831dc9fbe7efe3bddd9cb47037360c 4c1e4e3123a0681d9578e1216ddf367ec0d7d0d4d642fc6568fddf6be73c63d4
+@ 441 0 9
+#ifdef FRANK_CARMA
+            /* 9999 is no sound at all (no descriptor has that ID): the
+             * low-memory mode dropped the checkpoint, the repair, the race
+             * complete, the final lap, the credits, the jump start and the
+             * powerup sounds, 23 samples of 318 KB. They stay loaded; the
+             * sounds that stand in for a similar one (the splats, the
+             * crunches) still do. */
+            if (proxy_id != 9999)
 #endif
 + src/harness/audio/frank.c 0acde22e0332e50a5a4a594281477848cfcd0c2ca0872caf71a08a73b7f4870d 291
 /*

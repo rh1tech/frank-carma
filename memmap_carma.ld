@@ -7,7 +7,7 @@
  *    the game (dethrace's DETHRACE, S3, harness, smacker, inih objects);
  *    BRender's state stays in SRAM, with the frame buffers;
  *  - .time_critical code (__not_in_flash_func) runs from SRAM;
- *  - 32 KB main stack in its own RAM region;
+ *  - 32 KB main stack in its own RAM region (less the top 256 bytes, MOS2's);
  *  - frank-sdk's symbols (ld/memmap_frank.ld): its constructor copies
  *    .psram_data and zeroes .psram_bss, its heap takes the PSRAM after them
  *    (__psram_heap_start__ .. __psram_heap_end__), PIO HDMI's 4 KB-aligned
@@ -19,7 +19,10 @@ MEMORY
 {
     INCLUDE "pico_flash_region.ld"
     RAM(rwx) : ORIGIN =  0x20000000, LENGTH = 512k - 32k
-    STACK_RAM(rwx) : ORIGIN = 0x20078000, LENGTH = 32k
+    /* the last 256 bytes of main RAM out of the stack, as frank-sdk's
+       memmap_frank.ld: MOS2 boots on the firmware's initial stack pointer and
+       keeps its start word there (frank-sdk gotchas/launcher-stack-top.md) */
+    STACK_RAM(rwx) : ORIGIN = 0x20078000, LENGTH = 32k - 256
     PSRAM(rwx) : ORIGIN = 0x11000000, LENGTH = 8192k
     SCRATCH_X(rwx) : ORIGIN = 0x20080000, LENGTH = 4k
     SCRATCH_Y(rwx) : ORIGIN = 0x20081000, LENGTH = 4k
@@ -310,7 +313,7 @@ SECTIONS
     } > SCRATCH_X
     .stack_dummy (NOLOAD):
     {
-        . = . + 32K;
+        . = . + LENGTH(STACK_RAM);
     } > STACK_RAM
 
     .flash_end : {

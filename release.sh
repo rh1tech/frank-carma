@@ -11,7 +11,9 @@
 #
 # Usage: ./release.sh [VERSION]   VERSION "A.BB" (default: version.txt, as it is)
 # Output: release/<board>_frank-carma_<output>_<MHz>_A_BB.uf2 for
-#   HDMI:      M1 M2 NA NB FZ FN Z0 PC TW AF OL
+#   HDMI:      M1 M2 NA NB FZ FN Z0 PC AF OL (not TW: frank-sdk marks the
+#              UKTailwind unstable, it does not run 504 MHz; build.sh TW
+#              -DFRANK_ALLOW_UNSTABLE=ON builds it at 378 for a test)
 #   VGA:       M1 M2 PC (HSTX where the board has it), M2 on PIO (vgapio)
 #   composite: M2
 #   DVI:       every board (frank-sdk's murm: plain DVI over PIO on the HDMI
@@ -29,17 +31,16 @@ fi
 read -r MAJOR MINOR < version.txt
 VER=$(printf "%d_%02d" "$MAJOR" "$MINOR")
 VARIANTS=(
-    "M1" "M2" "NA" "NB" "FZ" "FN" "Z0" "PC" "TW" "AF" "OL"
+    "M1" "M2" "NA" "NB" "FZ" "FN" "Z0" "PC" "AF" "OL"
     "M1 -DFRANK_VIDEO_OUT=vga"
     "M2 -DFRANK_VIDEO_OUT=vga"
     "PC -DFRANK_VIDEO_OUT=vga"
     "M2 -DFRANK_VIDEO_OUT=vga -DFRANK_VGA_BACKEND=pio"
     "M2 -DFRANK_VIDEO_OUT=composite"
 )
-for b in M1 M2 NA NB FZ FN Z0 PC TW AF OL; do VARIANTS+=("$b -DFRANK_HDMI_BACKEND=murm"); done
-# TW's DVI at 252 as well as 378; Z0's at 378 and 252 as well as 504
-VARIANTS+=("TW -DFRANK_HDMI_BACKEND=murm -DCG_OVERCLOCK=OFF"
-    "Z0 -DFRANK_HDMI_BACKEND=murm -DCG_MHZ=378" "Z0 -DFRANK_HDMI_BACKEND=murm -DCG_OVERCLOCK=OFF")
+for b in M1 M2 NA NB FZ FN Z0 PC AF OL; do VARIANTS+=("$b -DFRANK_HDMI_BACKEND=murm"); done
+# Z0's DVI at 378 and 252 as well as 504
+VARIANTS+=("Z0 -DFRANK_HDMI_BACKEND=murm -DCG_MHZ=378" "Z0 -DFRANK_HDMI_BACKEND=murm -DCG_OVERCLOCK=OFF")
 mkdir -p release
 rm -f release/*_frank-carma_*_"$VER".uf2
 for v in "${VARIANTS[@]}"; do

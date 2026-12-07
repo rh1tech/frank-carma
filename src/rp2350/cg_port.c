@@ -216,13 +216,18 @@ static void command(const char *line) {
         extern int gFrank_smoke_queue;
         gFrank_smoke_queue = !gFrank_smoke_queue;
         printf("smokeq %d\n", gFrank_smoke_queue);
+    } else if (!strcmp(line, "pedsubs")) {
+        extern int gFrank_ped_subs;
+        gFrank_ped_subs = !gFrank_ped_subs;
+        printf("pedsubs %d (1: the low-memory pedestrian substitutions as the game applies them, from the next race)\n", gFrank_ped_subs);
     } else if (!strncmp(line, "cheat", 5)) {
         extern float frank_persp_cutoff, c0_frank_persp_cutoff;
         frank_persp_cutoff = c0_frank_persp_cutoff = (float)atof(line + 5);
         printf("perspective cutoff %d\n", (int)frank_persp_cutoff);
     } else if (!strcmp(line, "stack")) {
         extern unsigned cg_stack_used(void);
-        printf("main stack: %u bytes used of 32768\n", cg_stack_used());
+        extern uint32_t __StackLimit[], __StackTop[];
+        printf("main stack: %u bytes used of %u\n", cg_stack_used(), (unsigned)((uintptr_t)__StackTop - (uintptr_t)__StackLimit));
     } else if (!strncmp(line, "vsync", 5)) {
         extern bool cg_vsync;
         cg_vsync = atoi(line + 5) != 0;
