@@ -9,7 +9,8 @@
 # ./build.sh [BOARD] [cmake options]
 #
 # The boards and outputs are frank-shadowwarrior's: every frank-sdk board
-# with a picture and 8 MB of PSRAM (M1 M2 NA NB FZ FN Z0 PC TW AF OL), HDMI
+# with a picture and 8 MB of PSRAM (M1 M2 NA NB FZ FN Z0 PC TW AF OL; TW is
+# unstable in frank-sdk, -DFRANK_ALLOW_UNSTABLE=ON to build it), HDMI
 # on each, VGA on M1, M2 and PC (-DFRANK_VIDEO_OUT=vga; -DFRANK_VGA_BACKEND=
 # hstx|pio), composite on M2 (-DFRANK_VIDEO_OUT=composite); 504 MHz (TW:
 # 378), or not overclocked (-DCG_OVERCLOCK=OFF: 378, or 252 where the output

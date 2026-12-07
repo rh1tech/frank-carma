@@ -439,6 +439,15 @@ int S3SoundBankReadEntry(tS3_soundbank_read_ctx* ctx, char* dir_name, int low_me
             return 0;
         }
         if (low_memory_mode == i + 1) {
+#ifdef FRANK_CARMA
+            /* 9999 is no sound at all (no descriptor has that ID): the
+             * low-memory mode dropped the checkpoint, the repair, the race
+             * complete, the final lap, the credits, the jump start and the
+             * powerup sounds, 23 samples of 318 KB. They stay loaded; the
+             * sounds that stand in for a similar one (the splats, the
+             * crunches) still do. */
+            if (proxy_id != 9999)
+#endif
             desc->memory_proxy = proxy_id;
         }
         S3SoundBankReaderAdvance(ctx, char_count);

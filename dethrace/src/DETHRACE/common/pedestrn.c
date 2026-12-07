@@ -2923,6 +2923,47 @@ void ResetPedMaterial(void) {
 
 // IDA: void __usercall LoadInPedestrians(FILE *pF@<EAX>, int pSubs_count@<EDX>, tPed_subs *pSubs_array@<EBX>)
 // FUNCTION: CARM95 0x0045dab2
+#ifdef FRANK_CARMA
+/* The low-memory mode's pedestrian substitutions (PEDSUBS.TXT: one kind of
+ * pedestrian for every one in the race, the same white shirt on everybody,
+ * people for the cows; a race's full set is 0.4 to 1.7 MB of frames, one
+ * kind 80 to 110 KB) are applied only once the PSRAM heap is down to
+ * FRANK_PED_RESERVE: the kinds met first in the race file load whole, the
+ * rest take the substitute. The reserve is what the track loads after the
+ * pedestrians, and the race's own allocations (a race ran within 120 KB of
+ * its load). "pedsubs" on the console puts the mode's substitutions back. */
+#define FRANK_PED_RESERVE (1024 * 1024)
+int gFrank_ped_subs = 0;
+extern size_t frank_psram_free(void);
+static unsigned char gFrank_ped_loaded[256];
+
+static int FrankPedRef(int pRef, tPed_subs* pSubs_array, int pSubs_count) {
+    int j;
+
+    for (j = 0; j < pSubs_count; ++j) {
+        if (pSubs_array[j].orig == pRef) {
+            break;
+        }
+    }
+    if (j == pSubs_count) {
+        return pRef; /* no substitute for it: loaded whole, as always */
+    }
+    if (gFrank_ped_subs) {
+        return pSubs_array[j].subs;
+    }
+    if (pRef >= 0 && pRef < 256 && gFrank_ped_loaded[pRef]) {
+        return pRef; /* its frames are in already */
+    }
+    if (frank_psram_free() < FRANK_PED_RESERVE) {
+        return pSubs_array[j].subs;
+    }
+    if (pRef >= 0 && pRef < 256) {
+        gFrank_ped_loaded[pRef] = 1;
+    }
+    return pRef;
+}
+#endif
+
 void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
     tPath_name the_path;
     char s[256];
@@ -2978,15 +3019,20 @@ void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
         DRS3StartSound(gEffects_outlet, 3202);
         DRS3StartSound(gEffects_outlet, 3202);
     }
+#ifdef FRANK_CARMA
+    memset(gFrank_ped_loaded, 0, sizeof(gFrank_ped_loaded));
+#endif
     for (i = 0; i < ped_count; i++) {
         PossibleService();
         ref_number = GetAnInt(pF);
+#ifndef FRANK_CARMA
         for (j = 0; j < pSubs_count; ++j) {
             if (pSubs_array[j].orig == ref_number) {
                 ref_number = pSubs_array[j].subs;
                 break;
             }
         }
+#endif
         instruc_count = GetAnInt(pF);
         init_instruc = GetAnInt(pF) - 1;
         instructions = BrMemAllocate(sizeof(tPedestrian_instruction) * instruc_count, kMem_ped_instructions);
@@ -3072,6 +3118,9 @@ void LoadInPedestrians(FILE* pF, int pSubs_count, tPed_subs* pSubs_array) {
             }
         }
         if (instruc_count != 0) {
+#ifdef FRANK_CARMA
+            ref_number = FrankPedRef(ref_number, pSubs_array, pSubs_count);
+#endif
             if (gAusterity_mode && ref_number >= 100) {
                 // swap MINE for LANDMINE and only one type of powerup ?
                 if (ref_number != 114) {

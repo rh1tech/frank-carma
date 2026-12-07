@@ -29,6 +29,8 @@ the tree still builds for the PC as upstream does.
 | `src/DETHRACE/pc-all/allsys.c` | 19 | The action replay buffer is `CG_REPLAY_BYTES` (1 MB), not 15 MB; the back buffer in SRAM |
 | `src/DETHRACE/common/graphics.c` | 11 | The z-buffer in SRAM |
 | `src/DETHRACE/common/sound.c` | 8 | A full installation (the whole game on the card, no CD drive): the CD music plays, from the tracks as files |
+| `src/S3/s3.c` | 10 | The low-memory sound bank keeps the samples the mode drops altogether (their stand-in 9999 is no sound: the checkpoint, the repair, the race complete, the final lap, the credits, the powerups; 23 samples, 318 KB); the ones with a real stand-in still use it |
+| `src/DETHRACE/common/pedestrn.c` | 50 | The low-memory mode's pedestrian substitutions (PEDSUBS.TXT: one kind of pedestrian for every one in the race, people for the cows) only once the PSRAM heap is down to 1 MB: the kinds met first load whole, the rest take the substitute; "pedsubs" on the console puts the mode's substitutions back |
 | `src/DETHRACE/common/drmem.c` | 79 | The live bytes of each memory type ("~C memtypes~", and at an out-of-memory error) |
 | `lib/BRender-v1.3.2/core/host/himage.c` | 2 | No dynamic images: the drivers are static |
 | `lib/BRender-v1.3.2/core/fw/token.c` | 23 | A cache in front of `BrTokenType`'s list walk |
