@@ -117,12 +117,17 @@ void __not_in_flash_func(cg_sound_core1)(void) {
     }
 }
 
-/* the output, on core 0: HDMI with an HDMI picture, else the board's
- * default (frank-sdk FRANK_AUDIO_AUTO: its DAC or codec, else PWM) */
+/* "-hdmisound" in /carma/args.txt (main.c): the sound on HDMI */
+bool cg_hdmi_sound;
+
+/* the output, on core 0: the board's default (frank-sdk FRANK_AUDIO_AUTO:
+ * its DAC or codec, else PWM, else HDMI), with the picture in plain DVI,
+ * which every monitor shows; HDMI when args.txt asks for it and there is an
+ * HDMI picture (DEL held at power-on: not this boot, frank-sdk) */
 static void start_output(void) {
     if (started) return;
 #if CG_AUDIO_DEFAULT_HDMI
-    const frank_audio_out_t want = FRANK_AUDIO_HDMI;
+    const frank_audio_out_t want = cg_hdmi_sound ? FRANK_AUDIO_HDMI : FRANK_AUDIO_AUTO;
 #else
     const frank_audio_out_t want = FRANK_AUDIO_AUTO;
 #endif

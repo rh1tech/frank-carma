@@ -68,6 +68,7 @@ int cg_input_any_key(void);
 /* cg_sound.c: the output ring, filled by the mixer (audio/frank.c) */
 typedef void (*cg_mix_fn_t)(int16_t *lr, int frames); /* interleaved stereo */
 void cg_sound_init(cg_mix_fn_t mix);
+extern bool cg_hdmi_sound;   /* "-hdmisound" in args.txt: the sound on HDMI */
 void cg_sound_service(void);
 
 /* cg_music.c: the CD music from /carma/MUSIC/TrackNN.wav */
