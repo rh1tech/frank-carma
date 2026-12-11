@@ -70,8 +70,10 @@ static int build_args(char **argv) {
         fclose(f);
         text[n] = 0;
         int first = argc;
-        for (char *p = strtok(text, " \t\r\n"); p && argc < MAX_ARGS - 1; p = strtok(NULL, " \t\r\n"))
+        for (char *p = strtok(text, " \t\r\n"); p && argc < MAX_ARGS - 1; p = strtok(NULL, " \t\r\n")) {
+            if (!strcmp(p, "-hdmisound")) { cg_hdmi_sound = true; continue; }   /* the board's, not dethrace's */
             argv[argc++] = p;
+        }
         cg_con_printf("args.txt: %d words\n", argc - first);
     }
     argv[argc] = NULL;

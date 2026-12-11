@@ -92,7 +92,9 @@ gamepad host (on the Nano, the Z0 and the Fruit Jam: their PIO-USB port).
 Optional files in `/carma`:
 
 - `args.txt`: more command line words, e.g. `-nosound`, or `--demo-timeout=0`
-  (the demo's races without their time limit)
+  (the demo's races without their time limit); `-hdmisound` puts the sound on
+  HDMI (the default is the board's DAC, with the picture in plain DVI, which
+  every monitor shows; Del held at power-on keeps that boot in DVI)
 - `dethrace.ini`: dethrace's settings (see dethrace's `docs/CONFIGURATION.md`)
 
 The game writes its saves (`/carma/DATA/SAVEGAME`) and options to the card.
