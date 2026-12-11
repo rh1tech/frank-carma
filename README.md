@@ -43,15 +43,15 @@ Every frank-sdk board with a picture and 8 MB of PSRAM. The image is
 
 | Board | | Outputs |
 |---|---|---|
-| `m2` | FRANK M2 (Murmulator 2.0) | `hdmi`, `dvi`, `vga`, `vgapio`, `composite` |
-| `m1` | Murmulator 1.x + Pico 2 | `hdmi`, `dvi`, `vga` |
-| `na`, `nb` | FRANK Next rev A, rev B (the master chip) | `hdmi`, `dvi` |
-| `fz` | FRANK Z0 | `hdmi`, `dvi` |
-| `fn` | FRANK Nano | `hdmi`, `dvi` |
-| `z0` | Waveshare RP2350-PiZero | `hdmi`, `dvi` |
-| `pc` | Olimex PICO-PC + Pico 2 with PSRAM | `hdmi`, `dvi`, `vga` |
-| `af` | Adafruit Fruit Jam | `hdmi`, `dvi` |
-| `ol` | Olimex RP2350pc | `hdmi`, `dvi` |
+| `m2` | FRANK M2 (Murmulator 2.0) | `hdmi`, `vga`, `vgapio`, `composite` |
+| `m1` | Murmulator 1.x + Pico 2 | `hdmi`, `vga` |
+| `na`, `nb` | FRANK Next rev A, rev B (the master chip) | `hdmi` |
+| `fz` | FRANK Z0 | `hdmi` |
+| `fn` | FRANK Nano | `hdmi` |
+| `z0` | Waveshare RP2350-PiZero | `hdmi` |
+| `pc` | Olimex PICO-PC + Pico 2 with PSRAM | `hdmi`, `vga` |
+| `af` | Adafruit Fruit Jam | `hdmi` |
+| `ol` | Olimex RP2350pc | `hdmi` |
 
 The M2's HDMI build is tested on hardware; the others are built, not run
 yet. `dvi` is the HDMI port as plain DVI (frank-sdk's murm back-end), for
