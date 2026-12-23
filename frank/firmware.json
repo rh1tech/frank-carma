@@ -17,45 +17,50 @@
       "excerpt": "Carmageddon. The 1997 racing game with its CD music.",
       "summary": "Carmageddon. The 1997 racing game with its CD music. You need the original game files. Based on dethrace.",
       "highlights": [
-        "The dethrace engine on frank-sdk, on every board with a picture.",
-        "CD music and sound effects over HDMI or I2S.",
-        "Your own game data on the microSD card."
+        "Sound effects and the CD music, copied to the SD card.",
+        "Around 30 frames a second.",
+        "HDMI, VGA or a TV, depending on the board.",
+        "USB keyboard, mouse or gamepad."
       ]
     },
     "ru": {
       "excerpt": "Carmageddon. Гонки 1997 года с музыкой с компакт-диска.",
       "summary": "Carmageddon. Гонки 1997 года с музыкой с компакт-диска. Нужны файлы оригинальной игры. В основе dethrace.",
       "highlights": [
-        "Движок dethrace на frank-sdk — на любой плате с видеовыходом.",
-        "CD-музыка и звуковые эффекты по HDMI или I2S.",
-        "Ваши данные игры на карте microSD."
+        "Звуки и музыка с CD, скопированная на SD-карту.",
+        "Около 30 кадров в секунду.",
+        "HDMI, VGA или телевизор — смотря какая плата.",
+        "Клавиатура, мышь или геймпад USB."
       ]
     },
     "uk": {
       "excerpt": "Carmageddon. Перегони 1997 року з музикою з компакт-диска.",
       "summary": "Carmageddon. Перегони 1997 року з музикою з компакт-диска. Потрібні файли оригінальної гри. В основі dethrace.",
       "highlights": [
-        "Рушій dethrace на frank-sdk — на будь-якій платі з відеовиходом.",
-        "CD-музика і звукові ефекти через HDMI або I2S.",
-        "Ваші дані гри на картці microSD."
+        "Звуки та музика з CD, скопійована на SD-картку.",
+        "Близько 30 кадрів на секунду.",
+        "HDMI, VGA або телевізор — залежно від плати.",
+        "Клавіатура, миша або геймпад USB."
       ]
     },
     "be": {
       "excerpt": "Carmageddon. Гонкі 1997 года з музыкай з кампакт-дыска.",
       "summary": "Carmageddon. Гонкі 1997 года з музыкай з кампакт-дыска. Патрэбны файлы арыгінальнай гульні. У аснове dethrace.",
       "highlights": [
-        "Рухавік dethrace на frank-sdk — на любой плаце з відэавыхадам.",
-        "CD-музыка і гукавыя эфекты праз HDMI або I2S.",
-        "Вашы даныя гульні на картцы microSD."
+        "Гукі і музыка з CD, скапіраваная на SD-картку.",
+        "Каля 30 кадраў у секунду.",
+        "HDMI, VGA або тэлевізар — у залежнасці ад платы.",
+        "Клавіятура, мыш або геймпад USB."
       ]
     },
     "de": {
       "excerpt": "Carmageddon. Das Rennspiel von 1997 mit der Musik von der CD.",
       "summary": "Carmageddon. Das Rennspiel von 1997 mit der Musik von der CD. Du brauchst die originalen Spieldateien. Basiert auf dethrace.",
       "highlights": [
-        "Die dethrace-Engine auf frank-sdk, auf jeder Platine mit Bildausgang.",
-        "CD-Musik und Soundeffekte über HDMI oder I2S.",
-        "Ihre eigenen Spieldaten auf der microSD-Karte."
+        "Geräusche und die CD-Musik, auf die SD-Karte kopiert.",
+        "Rund 30 Bilder pro Sekunde.",
+        "HDMI, VGA oder Fernseher, je nach Platine.",
+        "Tastatur, Maus oder Gamepad über USB."
       ]
     }
   },
