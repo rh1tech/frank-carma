@@ -9,9 +9,9 @@
 # ./build.sh [BOARD] [cmake options]
 #
 # The boards and outputs are frank-shadowwarrior's: every frank-sdk board
-# with a picture and 8 MB of PSRAM (M1 M2 NA NB FZ FN Z0 PC TW AF OL; TW is
+# with a picture and 8 MB of PSRAM (M1 M2 PB NA NB FZ FN Z0 OP TW AF OL; TW is
 # unstable in frank-sdk, -DFRANK_ALLOW_UNSTABLE=ON to build it), HDMI
-# on each, VGA on M1, M2 and PC (-DFRANK_VIDEO_OUT=vga; -DFRANK_VGA_BACKEND=
+# on each, VGA on M1, M2, PB and OP (-DFRANK_VIDEO_OUT=vga; -DFRANK_VGA_BACKEND=
 # hstx|pio), composite on M2 (-DFRANK_VIDEO_OUT=composite); 504 MHz (TW:
 # 378), or not overclocked (-DCG_OVERCLOCK=OFF: 378, or 252 where the output
 # wants it). The board code (clocks, PSRAM, the console, recovery, video,
@@ -19,7 +19,7 @@
 #
 cmake_minimum_required(VERSION 3.19)
 
-set(CG_BOARDS M1 M2 NA NB FZ FN Z0 PC TW AF OL)
+set(CG_BOARDS M1 M2 PB NA NB FZ FN Z0 OP TW AF OL)
 set(FRANK_BOARD "M2" CACHE STRING "Board: ${CG_BOARDS}")
 string(TOUPPER "${FRANK_BOARD}" FRANK_BOARD)
 if(NOT FRANK_BOARD IN_LIST CG_BOARDS)
@@ -27,8 +27,8 @@ if(NOT FRANK_BOARD IN_LIST CG_BOARDS)
 endif()
 
 # The USB ports (frank-shadowwarrior's). Where the native port is the only
-# USB host (M1, M2, PC, NA, NB, TW, OL) it stays the keyboard/mouse/gamepad
-# host: no console on M1/M2/PC (their UART0 pins are the PS/2 mouse's), the
+# USB host (M1, M2, PB, OP, NA, NB, TW, OL) it stays the keyboard/mouse/gamepad
+# host: no console on M1/M2/PB/OP (their UART0 pins are the PS/2 mouse's), the
 # UART on NA/NB (GPIO46, transmit only), TW (UART1, its CH340C) and OL. A
 # bench build takes -DFRANK_CONSOLE=usb (no USB input; build.sh dev). FN, FZ
 # and AF have a device-only native port: the host is PIO-USB.
@@ -36,15 +36,18 @@ endif()
 # no USB device console beside a USB host: Z0's native port is its host (as
 # the M2's), FZ, FN and AF keep PIO-USB with no console.
 if(NOT DEFINED FRANK_CONSOLE)
-    if(FRANK_BOARD MATCHES "^(M1|M2|PC|Z0|FZ|FN|AF)$")
+    if(FRANK_BOARD MATCHES "^(M1|M2|PB|OP|Z0|FZ|FN|AF)$")
         set(FRANK_CONSOLE none CACHE STRING "Console: usb, uart or none")
     elseif(FRANK_BOARD MATCHES "^(NA|NB|TW|OL)$")
         set(FRANK_CONSOLE uart CACHE STRING "Console: usb, uart or none")
     endif()
 endif()
-if(NOT DEFINED FRANK_USB_HOST AND FRANK_BOARD MATCHES "^(M1|M2|PC|NA|NB|TW|OL|Z0)$")
+if(NOT DEFINED FRANK_USB_HOST AND FRANK_BOARD MATCHES "^(M1|M2|PB|OP|NA|NB|TW|OL|Z0)$")
     if(FRANK_CONSOLE STREQUAL "usb")
         set(FRANK_USB_HOST none CACHE STRING "USB host: native, pio or none")
+    elseif(FRANK_BOARD STREQUAL "Z0")
+        # both its USB-C sockets: the native one and the one marked PIO-USB
+        set(FRANK_USB_HOST both CACHE STRING "USB host: native, pio, both or none")
     else()
         set(FRANK_USB_HOST native CACHE STRING "USB host: native, pio or none")
     endif()
@@ -61,10 +64,10 @@ endif()
 include(${FRANK_SDK}/cmake/board.cmake)
 
 # The video output (frank-sdk FRANK_VIDEO_OUT): HDMI everywhere, VGA on M1, M2
-# and PC, composite on M2.
+# PB and OP, composite on M2.
 set(FRANK_VIDEO_OUT "hdmi" CACHE STRING "Video output: hdmi, vga or composite")
-if(FRANK_VIDEO_OUT STREQUAL "vga" AND NOT FRANK_BOARD MATCHES "^(M1|M2|PC)$")
-    message(FATAL_ERROR "frank-carma: VGA is on M1, M2 and PC")
+if(FRANK_VIDEO_OUT STREQUAL "vga" AND NOT FRANK_BOARD MATCHES "^(M1|M2|PB|OP)$")
+    message(FATAL_ERROR "frank-carma: VGA is on M1, M2, PB and OP")
 endif()
 if(FRANK_VIDEO_OUT STREQUAL "composite" AND NOT FRANK_BOARD STREQUAL "M2")
     message(FATAL_ERROR "frank-carma: composite is on M2")

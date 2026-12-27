@@ -7,7 +7,7 @@
 #
 # build.sh — build the firmware (frank-sdk) for one board.
 #   ./build.sh [BOARD] [hid] [cmake options...]
-#   BOARD: M1 M2 NA NB FZ FN Z0 PC TW AF OL (default M2)
+#   BOARD: M1 M2 PB NA NB FZ FN Z0 OP TW AF OL (default M2)
 #   default: the bench build, the USB CDC console on the native USB (~BOOT~,
 #            tools/console.py: files, screenshots, keys; no USB input where
 #            the native port is the only host)

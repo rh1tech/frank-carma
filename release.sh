@@ -11,11 +11,11 @@
 #
 # Usage: ./release.sh [VERSION]   VERSION "A.BB" (default: version.txt, as it is)
 # Output: release/<board>_frank-carma_<output>_<MHz>_A_BB.uf2 for
-#   HDMI:      M1 M2 NA NB FZ FN Z0 PC AF OL (not TW: frank-sdk marks the
+#   HDMI:      M1 M2 PB NA NB FZ FN Z0 OP AF OL (not TW: frank-sdk marks the
 #              UKTailwind unstable, it does not run 504 MHz)
 #   each at 504 MHz only: the game is not playable at 252 MHz, so no 252
 #   (or 378) MHz image is ever released
-#   VGA:       M1 M2 PC (HSTX where the board has it), M2 on PIO (vgapio)
+#   VGA:       M1 M2 PB OP (HSTX where the board has it), M2 on PIO (vgapio)
 #   composite: M2
 #   no DVI images: the HDMI image is plain DVI while the sound is not on HDMI
 # No game data is included: the player copies the game's folder (the one
@@ -31,10 +31,11 @@ fi
 read -r MAJOR MINOR < version.txt
 VER=$(printf "%d_%02d" "$MAJOR" "$MINOR")
 VARIANTS=(
-    "M1" "M2" "NA" "NB" "FZ" "FN" "Z0" "PC" "AF" "OL"
+    "M1" "M2" "PB" "NA" "NB" "FZ" "FN" "Z0" "OP" "AF" "OL"
     "M1 -DFRANK_VIDEO_OUT=vga"
     "M2 -DFRANK_VIDEO_OUT=vga"
-    "PC -DFRANK_VIDEO_OUT=vga"
+    "PB -DFRANK_VIDEO_OUT=vga"
+    "OP -DFRANK_VIDEO_OUT=vga"
     "M2 -DFRANK_VIDEO_OUT=vga -DFRANK_VGA_BACKEND=pio"
     "M2 -DFRANK_VIDEO_OUT=composite"
 )

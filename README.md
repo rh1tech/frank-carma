@@ -48,17 +48,18 @@ Every frank-sdk board with a picture and 8 MB of PSRAM. The image is
 | Board | | Outputs |
 |---|---|---|
 | `m2` | FRANK M2 (Murmulator 2.0) | `hdmi`, `vga`, `vgapio`, `composite` |
+| `pb` | FRANK PGA rev B | `hdmi`, `vga` |
 | `m1` | Murmulator 1.x + Pico 2 | `hdmi`, `vga` |
 | `na`, `nb` | FRANK Next rev A, rev B (the master chip) | `hdmi` |
 | `fz` | FRANK Z0 | `hdmi` |
 | `fn` | FRANK Nano | `hdmi` |
 | `z0` | Waveshare RP2350-PiZero | `hdmi` |
-| `pc` | Olimex PICO-PC + Pico 2 with PSRAM | `hdmi`, `vga` |
+| `op` | Olimex PICO-PC + Pico 2 with PSRAM | `hdmi`, `vga` |
 | `af` | Adafruit Fruit Jam | `hdmi` |
 | `ol` | Olimex RP2350pc | `hdmi` |
 
-The M2's HDMI build is tested on hardware; the others are built, not run
-yet. `dvi` is the HDMI port as plain DVI (frank-sdk's murm back-end), for
+The M2's and the Waveshare Z0's HDMI builds are tested on hardware; the
+others are built, not run yet. `dvi` is the HDMI port as plain DVI (frank-sdk's murm back-end), for
 older DVI monitors: no HDMI sound; 504 MHz, the Waveshare Z0's 504, 378
 and 252. The UKTailwind Pico Computer 3 (`tw`) is not released: frank-sdk
 marks it unstable (it does not run 504 MHz; `./build.sh TW
@@ -158,7 +159,7 @@ submodule (`git clone --recursive`, or `git submodule update --init`).
 ./release.sh [A.BB]           # every board and output into release/
 ```
 
-Boards: M1 M2 NA NB FZ FN Z0 PC TW AF OL. `FRANK_SDK=<dir>` builds against
+Boards: M1 M2 PB NA NB FZ FN Z0 OP TW AF OL. `FRANK_SDK=<dir>` builds against
 another frank-sdk checkout. The dethrace sources are built as upstream
 builds them: `cmake/dethrace_sources.cmake` is generated from a PC build of
 `dethrace/` (`tools/gen_dethrace_cmake.py`). The game's hottest functions
