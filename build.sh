@@ -34,6 +34,7 @@ DIR=build/$b
 for a in "$@"; do
     case "$a" in -D*=*) v=${a#*=}; DIR=$DIR-$(echo "$v" | tr A-Z a-z) ;; esac
 done
+mkdir -p build
 CONSOLE=()
 [ $HID = 0 ] && CONSOLE=(-DFRANK_CONSOLE=usb)
 [ -n "${CLEAN:-}" ] && rm -rf "$DIR"

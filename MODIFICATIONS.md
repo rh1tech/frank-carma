@@ -1,7 +1,10 @@
 # Changes to dethrace
 
-`dethrace/` is [dethrace](https://github.com/dethrace-labs/dethrace) with its
-BRender submodule, at the commits in `dethrace/UPSTREAM.txt`. BRender's sample
+Dethrace's source is not in this repository. The build makes `dethrace/` from the
+submodule `third_party/dethrace` ([dethrace](https://github.com/dethrace-labs/dethrace)
+8ea5c0d with its own submodule, BRender d874c6f) and `patches/dethrace.patch`, which
+holds our changes only (`tools/engine.py`; after editing `dethrace/`:
+`tools/engine.py save`). BRender's sample
 data and examples (`lib/BRender-v1.3.2/dat`, `examples`, the test materials of
 `tools/modtest` and `tools/timetest`) and the decompilation tooling's agent notes
 (`reccmp/AGENTS.md`) are left out. Every

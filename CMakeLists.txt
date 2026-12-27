@@ -179,6 +179,12 @@ set(CG_DEFINES
 # renderer), each upstream target compiled as upstream does
 # (cmake/dethrace_sources.cmake, tools/gen_dethrace_cmake.py).
 # ---------------------------------------------------------------------
+# dethrace/: the submodule third_party/dethrace with patches/dethrace.patch
+execute_process(COMMAND ${CMAKE_CURRENT_LIST_DIR}/tools/engine.py apply RESULT_VARIABLE _r)
+if(_r)
+    message(FATAL_ERROR "frank-carma: dethrace/ could not be made (tools/engine.py)")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS patches/dethrace.patch)
 set(DT_DIR ${CMAKE_CURRENT_LIST_DIR}/dethrace)
 include(cmake/dethrace_sources.cmake)
 

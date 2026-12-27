@@ -148,7 +148,7 @@ A gamepad drives too:
 
 Needs the Pico SDK 2.2 (`PICO_SDK_PATH`, default `~/pico/pico-sdk`), the Arm
 GNU toolchain, CMake and Ninja. The board code is frank-sdk, the `frank-sdk`
-submodule (`git clone --recursive`, or `git submodule update --init`).
+submodule (`git clone --recursive`, or `git submodule update --init --recursive`).
 
 ```
 ./build.sh M2                 # the bench build: the USB port is a CDC console (build/m2)
@@ -160,7 +160,10 @@ submodule (`git clone --recursive`, or `git submodule update --init`).
 ```
 
 Boards: M1 M2 PB NA NB FZ FN Z0 OP TW AF OL. `FRANK_SDK=<dir>` builds against
-another frank-sdk checkout. The dethrace sources are built as upstream
+another frank-sdk checkout. Dethrace's source is not in this repository: the
+build makes `dethrace/` from the submodule `third_party/dethrace` and our
+`patches/dethrace.patch` (`tools/engine.py`; clone with `--recursive`, or
+`git submodule update --init --recursive`). The dethrace sources are built as upstream
 builds them: `cmake/dethrace_sources.cmake` is generated from a PC build of
 `dethrace/` (`tools/gen_dethrace_cmake.py`). The game's hottest functions
 run from SRAM (`tools/hot_link.sh`, `tools/hot_funcs.txt`, and
@@ -233,7 +236,7 @@ later (`LICENSE`).
 - The project's own code (`src/`, `tools/`, the build files) is
   Copyright (c) 2026 Mikhail Matveev ([rh1.tech](https://rh1.tech)),
   GPL-3.0-or-later.
-- dethrace is GPL-3.0; BRender is MIT (`dethrace/lib/BRender-v1.3.2/LICENSE`);
+- dethrace is GPL-3.0, and so is `patches/dethrace.patch`; BRender is MIT (`dethrace/lib/BRender-v1.3.2/LICENSE`);
   inih is BSD (`dethrace/lib/inih/LICENSE.txt`).
 - frank-sdk is MIT (its third-party code keeps its own licences, listed in
   its LICENSE).
