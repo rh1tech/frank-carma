@@ -284,7 +284,7 @@ static inline __attribute__((always_inline)) void FRANK_DRAW_POW2(uint32_t *mino
     workspace.scanAddress = scan;
     workspace.depthAddress = dep;
 }
-+ lib/BRender-v1.3.2/drivers/pentprim/frank_queue.c 9aa1a9573eb5b599a25b800507b1a18f938f8f53123e02b8e5876661caac8c43 615
++ lib/BRender-v1.3.2/drivers/pentprim/frank_queue.c 1c4c4e21b0b4a489ed1a99ca58c07dabea275a7c86451ed2f127e7959b84d826 618
 /*
  * frank-carma: BRender's rasteriser on both of the RP2350's cores.
  *
@@ -372,6 +372,7 @@ extern struct prim_work work_state;
 extern int cg_video_copy_window(void);
 extern void cg_video_show(const void *src);
 extern uint32_t cg_time_us(void);
+extern void cg_wait_poll(void);
 
 /* core 0's copy of the rasteriser (tools/hot_link.sh): its work, and the
  * copy of each render function; none in a build without it */
@@ -812,8 +813,10 @@ void FrankPrimInstall(struct brp_block *block) {
 /* core 0: until everything queued is done, drawing what it may */
 static void drain(void) {
     while (q_read != q_write)
-        if (!help())
+        if (!help()) {
+            cg_wait_poll(); /* the mouse read on time meanwhile */
             __asm volatile("wfe");
+        }
     help_end();
 }
 

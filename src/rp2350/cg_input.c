@@ -108,8 +108,20 @@ static void pad_poll(void) {
     pad_held = b;
 }
 
+/* From the waits for core 1, every 2 ms: a mouse's reports come one for each
+ * request, and one is requested when the last was taken. Taken once a frame,
+ * each was a frame old, and the pointer trailed the hand. */
+static uint32_t usb_last;
+void cg_wait_poll(void) {
+    const uint32_t now = time_us_32();
+    if (now - usb_last < 2000) return;
+    usb_last = now;
+    platform_usb_poll();
+}
+
 void cg_input_poll(void) {
     platform_usb_poll();
+    usb_last = time_us_32();
     cg_console_poll();
     taps_poll();
 
@@ -120,7 +132,7 @@ void cg_input_poll(void) {
     uint8_t buttons;
     if (frank_input_mouse(&dx, &dy, &wheel, &buttons)) {
         mouse_dx += dx;
-        mouse_dy += dy;
+        mouse_dy -= dy; /* frank-sdk: up is +, the screen: down */
         if (buttons & ~mouse_buttons & 7) any_key = 1;
         mouse_buttons = buttons & 7;
     }
@@ -129,10 +141,13 @@ void cg_input_poll(void) {
 
 /* movement since the last call, buttons held (bit 0 left, 1 right) */
 void cg_input_mouse(int *dx, int *dy, int *buttons) {
-    *dx = mouse_dx;
-    *dy = mouse_dy;
+    /* the engine halves them: an odd count waits for the next, or a slow hand
+     * moved nothing */
+    *dx = mouse_dx / 2 * 2;
+    *dy = mouse_dy / 2 * 2;
     *buttons = mouse_buttons;
-    mouse_dx = mouse_dy = 0;
+    mouse_dx -= *dx;
+    mouse_dy -= *dy;
 }
 
 /* a key or button went down since the last call */
